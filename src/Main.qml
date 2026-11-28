@@ -12,6 +12,20 @@ ApplicationWindow {
     visible: false
     title: qsTr("Calculator")
 
+    onActiveChanged: {
+        if (active && !historyPopup.opened && !currencyPopup.opened && !modesPopup.opened)
+            face.forceActiveFocus();
+    }
+
+    // Qt can clear focus while the window is being mapped; set it again once
+    // the first frame has been shown so typing works immediately on launch.
+    Timer {
+        interval: 250
+        running: true
+        repeat: false
+        onTriggered: face.forceActiveFocus()
+    }
+
     readonly property bool darkMode: backend.darkMode
     readonly property color pageColor: backend.themeBackground
     readonly property color inkColor: backend.themeForeground
@@ -35,10 +49,27 @@ ApplicationWindow {
         return Math.max(1, Math.round(pixels * uiScale));
     }
 
+    function applyDefaultSize() {
+        var size = backend.defaultWindowSize();
+        // A floating window can be limited by the monitor work area. Scale the
+        // whole design down instead of clipping the keypad.
+        var available = Screen.desktopAvailableHeight;
+        if (available > 0 && size.height > available) {
+            var factor = available / size.height;
+            size.height = Math.round(size.height * factor);
+            size.width = Math.round(size.width * factor);
+        }
+        width = size.width;
+        height = Math.max(minimumHeight, size.height);
+    }
+
+    Connections {
+        target: backend
+        function onScientificChanged() { win.applyDefaultSize(); }
+    }
+
     function toggleScientific() {
-        var scale = uiScale;
         backend.scientific = !backend.scientific;
-        height = Math.max(minimumHeight, Math.round(designHeight * scale));
     }
 
     function openModes() {
@@ -301,7 +332,7 @@ ApplicationWindow {
                 backend.pressKey("clear");
             } else if (event.text === "x" || event.text === "X") {
                 backend.pressKey("*");
-            } else if (/^[0-9+-*/%^()]$/.test(event.text)) {
+            } else if (event.text.length === 1 && "0123456789+-*/%^()".indexOf(event.text) >= 0) {
                 backend.pressKey(event.text);
             } else {
                 return;
@@ -609,13 +640,11 @@ ApplicationWindow {
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
             onClosed: face.forceActiveFocus()
 
-            Rectangle {
-                anchors.fill: parent
+            background: Rectangle {
                 color: win.pageColor
                 border.width: 1
                 border.color: win.mixColors(win.pageColor, win.inkColor, 0.16)
                 radius: win.scaledSize(10)
-                z: -1
             }
 
             Column {
@@ -698,13 +727,11 @@ ApplicationWindow {
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
             onClosed: face.forceActiveFocus()
 
-            Rectangle {
-                anchors.fill: parent
+            background: Rectangle {
                 color: win.pageColor
                 border.width: 1
                 border.color: win.mixColors(win.pageColor, win.inkColor, 0.16)
                 radius: win.scaledSize(12)
-                z: -1
             }
 
             Column {
@@ -871,9 +898,11 @@ ApplicationWindow {
     ]
 
     Component.onCompleted: {
-        var size = backend.defaultWindowSize();
-        width = size.width;
-        height = Math.max(height, size.height);
+        applyDefaultSize();
         visible = true;
+        face.forceActiveFocus();
+        // The window may only become active after this callback, so retry
+        // once the event loop has settled.
+        Qt.callLater(function() { face.forceActiveFocus(); });
     }
 }
