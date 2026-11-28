@@ -26,12 +26,14 @@ Percent follows the familiar calculator convention: with a pending `+` or `−`
 it takes that percentage of the running total (`200 + 10 % =` gives `220`),
 while with `×`, `÷`, or `^` — or on its own — it simply divides by 100.
 
-## Scientific mode
+## Modes
 
-The `fx` button at the top left opens four more key columns beside the keypad,
-and the window widens to fit them; the choice is remembered. It adds
-parentheses, `sin`/`cos`/`tan` and their inverses, `ln`, `log`, `e^x`, `√`,
-`x²`, `x³`, `1/x`, `n!`, `x^y`, and the constants `π` and `e`.
+The button at the top right opens a menu with **Basic** and **Scientific**
+(exclusive) and a **Convert** check box (independent). Scientific mode adds a
+collapsible panel above the basic keypad and the window grows downwards to fit;
+the choice is remembered. It adds parentheses, `sin`/`cos`/`tan` and their
+inverses, `ln`, `log`, `e^x`, `√`, `x²`, `x³`, `1/x`, `n!`, `x^y`, and the
+constants `π` and `e`.
 
 Functions work like a pocket scientific calculator: they apply at once to the
 number on screen, so `9 √` shows `3`. After `)` they apply to the whole group,
@@ -53,13 +55,31 @@ Everything works from the keyboard too:
 - `Ctrl+C` or `Super+C` copies the result, without separators.
 - `Ctrl+V` or `Super+V` pastes a number, with or without separators.
 
+## History
+
+The clock button at the top left opens the last 25 calculations, newest first.
+Clicking one loads its expression back into the calculator. `Up` does the same
+from the keyboard. The list survives restarts and can be cleared from the menu.
+
+## Currency conversion
+
+**Convert** adds a second line under the result with its value in another
+currency. Click either currency code to pick from the full list with search,
+and use the arrows on the left to swap them: `1965.47 MXN / 100 USD` becomes
+`100 MXN / 5.09 USD`, carrying the converted amount into the primary slot.
+
+Rates come from [open.er-api.com](https://open.er-api.com) (166 currencies) and
+are refreshed once a day, with a copy cached in `QSettings` for offline use.
+The API base is always USD and other pairs are cross rates. A small fallback
+table covers the first run before any successful download.
+
 Colors follow the current Omarchy theme (`~/.local/state/omarchy/current/theme/colors.toml`)
 and re-tint live when the theme changes. Text follows the desktop text size —
 `omarchy display text size`, or GNOME's `text-scaling-factor`.
 
 ## Requirements
 
-- Qt 6: `qt6-base`, `qt6-declarative`
+- Qt 6: `qt6-base`, `qt6-declarative`, `qt6-network`
 - `xdg-desktop-portal` and a portal backend
 
 The iA Writer Mono font is bundled under the SIL Open Font License 1.1; see

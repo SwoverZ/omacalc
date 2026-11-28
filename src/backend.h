@@ -6,10 +6,17 @@
 #include <QStringList>
 #include <QVariantMap>
 
+struct HistoryEntry {
+    QString expression;
+    QString result;
+    QStringList tokens;
+};
+
 class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString expression READ expression NOTIFY calculationChanged)
     Q_PROPERTY(QString display READ display NOTIFY calculationChanged)
+    Q_PROPERTY(double value READ value NOTIFY calculationChanged)
     Q_PROPERTY(bool darkMode READ darkMode WRITE setDarkMode NOTIFY darkModeChanged)
     Q_PROPERTY(qreal textScale READ textScale WRITE setTextScale NOTIFY textScaleChanged)
     Q_PROPERTY(QString themeBackground READ themeBackground NOTIFY themeColorsChanged)
@@ -18,12 +25,15 @@ class Backend : public QObject {
     Q_PROPERTY(QString themeSelection READ themeSelection NOTIFY themeColorsChanged)
     Q_PROPERTY(bool scientific READ scientific WRITE setScientific NOTIFY scientificChanged)
     Q_PROPERTY(bool degrees READ degrees WRITE setDegrees NOTIFY degreesChanged)
+    Q_PROPERTY(bool convert READ convert WRITE setConvert NOTIFY convertChanged)
+    Q_PROPERTY(QStringList history READ history NOTIFY historyChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
 
     QString expression() const;
     QString display() const;
+    double value() const;
 
     bool darkMode() const { return m_darkMode; }
     void setDarkMode(bool darkMode);
@@ -37,6 +47,9 @@ public:
     void setScientific(bool scientific);
     bool degrees() const { return m_degrees; }
     void setDegrees(bool degrees);
+    bool convert() const { return m_convert; }
+    void setConvert(bool convert);
+    QStringList history() const;
 
     static double evaluateTokens(const QStringList &tokens, bool *ok);
     static QString formatNumber(double value);
@@ -48,6 +61,10 @@ public:
     Q_INVOKABLE void pasteNumber();
     // Walk back through expressions that were equals'd this session.
     Q_INVOKABLE void recallPrevious();
+    Q_INVOKABLE void recallAt(int index);
+    Q_INVOKABLE void clearHistory();
+    Q_INVOKABLE void setValue(double value);
+    Q_INVOKABLE QString formatValue(double value) const;
     // Launch size for the current text scale. Not a live binding: the window
     // reads it once, and a later scale change waits until the next launch.
     Q_INVOKABLE QVariantMap defaultWindowSize() const;
@@ -59,6 +76,8 @@ signals:
     void themeColorsChanged();
     void scientificChanged();
     void degreesChanged();
+    void convertChanged();
+    void historyChanged();
 
 private:
     void pressDigit(const QString &digit);
@@ -87,9 +106,11 @@ private:
     void loadOmarchyTheme();
     void watchOmarchyTheme();
     void discardSavedWindowGeometry();
+    void saveHistory();
+    void loadHistory();
 
     QStringList m_tokens;
-    QList<QStringList> m_history;
+    QList<HistoryEntry> m_history;
     int m_recallIndex = -1;
     QString m_entry;
     QString m_result;
@@ -102,6 +123,7 @@ private:
     bool m_entryComputed = false;
     bool m_scientific = false;
     bool m_degrees = true;
+    bool m_convert = false;
 
     bool m_darkMode = true;
     qreal m_textScale = 1.0;

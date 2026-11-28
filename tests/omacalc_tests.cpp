@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "backend.h"
+#include "currency.h"
 #include "systemtheme.h"
 #include "translator.h"
 
@@ -546,8 +547,8 @@ private slots:
             QVERIFY(calculator.scientific());
             calculator.setTextScale(1);
             const QVariantMap size = calculator.defaultWindowSize();
-            QCOMPARE(size.value(QStringLiteral("width")).toInt(), 800);
-            QCOMPARE(size.value(QStringLiteral("height")).toInt(), 568);
+            QCOMPARE(size.value(QStringLiteral("width")).toInt(), 400);
+            QCOMPARE(size.value(QStringLiteral("height")).toInt(), 760);
         }
         Backend reopened;
         QVERIFY(reopened.scientific());
@@ -717,6 +718,52 @@ private slots:
         QCOMPARE(withInvalidColor.themeAccent(), QStringLiteral("#2077b2"));
         QCOMPARE(withInvalidColor.themeSelection(), QStringLiteral("#2077b2"));
         QVERIFY(!withInvalidColor.darkMode());
+    }
+
+    void convertsCurrencies() {
+        Currency rates(false);
+        QCOMPARE(rates.primaryCode(), QStringLiteral("MXN"));
+        QCOMPARE(rates.secondaryCode(), QStringLiteral("USD"));
+        QCOMPARE(rates.convertWith(100.0, 1.0, 19.5), 1950.0);
+        QVERIFY(std::isnan(rates.convertWith(1.0, 0.0, 19.5)));
+        QVERIFY(std::isnan(rates.convert(1.0, QStringLiteral("USD"), QStringLiteral("XXX"))));
+        QVERIFY(Currency::isStale(QDate(), QDate(2026, 11, 28)));
+        QVERIFY(Currency::isStale(QDate(2026, 11, 27), QDate(2026, 11, 28)));
+        QVERIFY(!Currency::isStale(QDate(2026, 11, 28), QDate(2026, 11, 28)));
+
+        const double mxn = rates.rates().value(QStringLiteral("MXN"));
+        QVERIFY(mxn > 0);
+        const double converted = rates.convert(100.0, QStringLiteral("USD"), QStringLiteral("MXN"));
+        QVERIFY(converted > 1900 && converted < 2000);
+    }
+
+    void storesHistoryAcrossLaunches() {
+        Backend calculator;
+        press(calculator, "clear 2 + 3 =");
+        QVERIFY(calculator.history().first().contains(QStringLiteral("2 + 3 = 5")));
+        press(calculator, "clear 4 × 4 =");
+        QVERIFY(calculator.history().first().contains(QStringLiteral("4 × 4 = 16")));
+
+        Backend restored;
+        QVERIFY(restored.history().first().contains(QStringLiteral("4 × 4 = 16")));
+        restored.recallAt(0);
+        QCOMPARE(restored.display(), QStringLiteral("4"));
+        restored.clearHistory();
+        QVERIFY(restored.history().isEmpty());
+    }
+
+    void supportsConvertModeAndSwapValue() {
+        Backend calculator;
+        QVERIFY(!calculator.convert());
+        calculator.setConvert(true);
+        QVERIFY(calculator.convert());
+        QVERIFY(Backend().convert());
+        calculator.setValue(1965.47);
+        QCOMPARE(calculator.display(), QStringLiteral("1,965.47"));
+        QCOMPARE(calculator.value(), 1965.47);
+        QCOMPARE(calculator.formatValue(1234567.89), QStringLiteral("1,234,567.89"));
+        calculator.setConvert(false);
+        QVERIFY(!Backend().convert());
     }
 
 private:

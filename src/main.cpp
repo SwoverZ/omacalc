@@ -11,6 +11,7 @@
 #include <QFile>
 
 #include "backend.h"
+#include "currency.h"
 #include "systemtheme.h"
 #include "translator.h"
 
@@ -33,6 +34,7 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
 
     Backend backend(&app);
+    Currency currency(true, &app);
     SystemTheme systemTheme(&app);
     backend.setDarkMode(systemTheme.darkMode());
     QObject::connect(&systemTheme, &SystemTheme::darkModeChanged, &backend,
@@ -62,12 +64,14 @@ int main(int argc, char *argv[]) {
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     // The display is C++ text ("Error"), which retranslate() doesn't reach.
     QObject::connect(&translator, &Translator::changed, &backend, &Backend::calculationChanged);
+    QObject::connect(&translator, &Translator::changed, &currency, &Currency::retranslate);
     QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app,
                      [](const QList<QQmlError> &warnings) {
         for (const QQmlError &warning : warnings)
             qWarning().noquote() << warning.toString();
     });
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+    engine.rootContext()->setContextProperty(QStringLiteral("currency"), &currency);
 
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty()) {

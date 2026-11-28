@@ -190,6 +190,8 @@ Backend::Backend(QObject *parent) : QObject(parent) {
     // was the tiled or maximized rectangle, and the maximized flag was set for
     // a normal window, so the next launch filled the screen. Drop both keys.
     discardSavedWindowGeometry();
+    m_convert = QSettings().value(QStringLiteral("convert"), false).toBool();
+    loadHistory();
     loadOmarchyTheme();
     watchOmarchyTheme();
     connect(&m_themeWatcher, &QFileSystemWatcher::fileChanged, this, [this]() {
@@ -422,9 +424,15 @@ void Backend::pressEquals() {
         m_resultValue = value;
         m_result = formatNumber(value);
         m_justEvaluated = true;
-        m_history.append(finalTokens);
-        if (m_history.size() > 16)
+        HistoryEntry entry;
+        entry.expression = m_evaluatedExpression;
+        entry.result = m_result;
+        entry.tokens = finalTokens;
+        m_history.append(entry);
+        if (m_history.size() > 25)
             m_history.removeFirst();
+        saveHistory();
+        emit historyChanged();
     }
     m_tokens.clear();
     m_entry.clear();
@@ -826,11 +834,104 @@ void Backend::recallPrevious() {
         return;
     --m_recallIndex;
     // Loaded as if just typed, so the last number is the entry and can be edited.
-    m_tokens = m_history.at(m_recallIndex);
+    m_tokens = m_history.at(m_recallIndex).tokens;
     m_entry = m_tokens.takeLast();
     m_errored = false;
     clearEvaluation();
     emit calculationChanged();
+}
+
+// Newest first, the order the history menu shows them in.
+QStringList Backend::history() const {
+    QStringList entries;
+    for (auto it = m_history.constEnd(); it != m_history.constBegin();) {
+        --it;
+        entries << it->expression + QStringLiteral(" = ") + it->result;
+    }
+    return entries;
+}
+
+void Backend::recallAt(int index) {
+    if (index < 0 || index >= m_history.size())
+        return;
+    m_recallIndex = m_history.size() - 1 - index;
+    m_tokens = m_history.at(m_recallIndex).tokens;
+    m_entry = m_tokens.takeLast();
+    m_justEvaluated = false;
+    m_errored = false;
+    clearEvaluation();
+    emit calculationChanged();
+}
+
+void Backend::clearHistory() {
+    if (m_history.isEmpty())
+        return;
+    m_history.clear();
+    m_recallIndex = -1;
+    saveHistory();
+    emit historyChanged();
+}
+
+void Backend::saveHistory() {
+    QStringList expressions, results, tokenLists;
+    for (const HistoryEntry &entry : m_history) {
+        expressions << entry.expression;
+        results << entry.result;
+        tokenLists << entry.tokens.join(QChar(0x1f));
+    }
+    QSettings settings;
+    settings.setValue(QStringLiteral("History/expressions"), expressions);
+    settings.setValue(QStringLiteral("History/results"), results);
+    settings.setValue(QStringLiteral("History/tokens"), tokenLists);
+    settings.sync();
+}
+
+void Backend::loadHistory() {
+    QSettings settings;
+    const QStringList expressions = settings.value(QStringLiteral("History/expressions")).toStringList();
+    const QStringList results = settings.value(QStringLiteral("History/results")).toStringList();
+    const QStringList tokenLists = settings.value(QStringLiteral("History/tokens")).toStringList();
+    const int count = qMin(expressions.size(), qMin(results.size(), tokenLists.size()));
+    for (int i = 0; i < count; ++i) {
+        HistoryEntry entry;
+        entry.expression = expressions.at(i);
+        entry.result = results.at(i);
+        entry.tokens = tokenLists.at(i).split(QChar(0x1f), Qt::SkipEmptyParts);
+        if (!entry.tokens.isEmpty())
+            m_history.append(entry);
+    }
+    if (m_history.size() > 25) {
+        for (int i = 0; i < m_history.size() - 25; ++i)
+            m_history.removeFirst();
+    }
+}
+
+// The swap button carries the converted amount into the primary entry, so
+// 1965.47 MXN / 100 USD becomes 100 MXN / 5.09 USD after a swap.
+void Backend::setValue(double value) {
+    if (!std::isfinite(value))
+        return;
+    if (m_errored)
+        pressClear();
+    m_tokens.clear();
+    m_entry = QString::number(value, 'g', 17);
+    m_entryComputed = true;
+    m_justEvaluated = false;
+    m_evaluatedExpression.clear();
+    m_recallIndex = -1;
+    emit calculationChanged();
+}
+
+QString Backend::formatValue(double value) const {
+    return groupDigits(formatNumber(value));
+}
+
+double Backend::value() const {
+    if (m_errored)
+        return 0;
+    bool ok = false;
+    const double number = QLocale::c().toDouble(plainDisplay(), &ok);
+    return ok ? number : 0;
 }
 
 // Separates the whole-number digits into groups of three with commas, so
@@ -899,13 +1000,11 @@ QVariantMap Backend::defaultWindowSize() const {
     if (!std::isfinite(scale) || scale <= 0)
         scale = 1.0;
 
-    // 400×568 is the v0.2.2 design size. The minimum matches Main.qml, so a
-    // text scale below 1 still opens at a usable calculator.
+    // 400×568 is the design size; scientific mode adds a panel above the
+    // keypad and grows to 760 instead of widening the window.
     QVariantMap size;
-    // Scientific mode adds four key columns, doubling the design width.
-    const int designWidth = m_scientific ? 800 : 400;
-    size.insert(QStringLiteral("width"), qMax(designWidth * 3 / 4, qRound(designWidth * scale)));
-    size.insert(QStringLiteral("height"), qMax(430, qRound(568 * scale)));
+    size.insert(QStringLiteral("width"), qMax(300, qRound(400 * scale)));
+    size.insert(QStringLiteral("height"), qMax(430, qRound((m_scientific ? 760 : 568) * scale)));
     return size;
 }
 
@@ -946,6 +1045,15 @@ void Backend::setDegrees(bool degrees) {
     m_degrees = degrees;
     QSettings().setValue(QStringLiteral("degrees"), degrees);
     emit degreesChanged();
+}
+
+void Backend::setConvert(bool convert) {
+    if (m_convert == convert)
+        return;
+
+    m_convert = convert;
+    QSettings().setValue(QStringLiteral("convert"), convert);
+    emit convertChanged();
 }
 
 void Backend::setTextScale(qreal textScale) {

@@ -1,7 +1,7 @@
 import QtQuick
 
 // One keypad button. Numbers sit almost flush with the page, the operator
-// column lifts a step lighter, and equals inverts to the ink color. Scientific
+// column and equals take the Omarchy accent, the way iOS tints its operators.
 // functions sit flush with no border, so the basic keypad still leads.
 Rectangle {
     id: control
@@ -13,6 +13,7 @@ Rectangle {
     property string accessibleName
     property color pageColor: "#101010"
     property color inkColor: "#eeeeee"
+    property color accentColor: "#e68e0d"
 
     signal activated()
 
@@ -45,8 +46,8 @@ Rectangle {
         + (hitArea.pressed ? 0.09 : (hitArea.containsMouse ? 0.045 : 0))
 
     radius: Math.min(14, height * 0.18)
-    color: kind === "equals"
-        ? mixColors(inkColor, pageColor, hitArea.pressed ? 0.22 : (hitArea.containsMouse ? 0.1 : 0))
+    color: (kind === "operator" || kind === "equals")
+        ? mixColors(pageColor, accentColor, hitArea.pressed ? 0.78 : (hitArea.containsMouse ? 0.92 : 1))
         : mixColors(pageColor, inkColor, activeLift)
     border.width: kind === "number" ? 1 : 0
     border.color: mixColors(pageColor, inkColor, 0.13)
@@ -57,7 +58,7 @@ Rectangle {
         horizontalAlignment: Text.AlignHCenter
         visible: control.iconName === ""
         text: control.label
-        color: control.kind === "equals" ? control.pageColor : control.inkColor
+        color: (control.kind === "equals" || control.kind === "operator") ? control.pageColor : control.inkColor
         font.family: "iA Writer Mono S"
         // Function names run to four characters, so they shrink to fit.
         fontSizeMode: Text.HorizontalFit
