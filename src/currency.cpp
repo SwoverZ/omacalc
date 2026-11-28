@@ -231,14 +231,30 @@ void Currency::swap() {
     emit ratesChanged();
 }
 
-QString Currency::updatedLabel() const {
-    if (m_offline)
-        return tr("Rates may be outdated - no connection");
-    if (m_updated.isEmpty())
-        return tr("Updating rates...");
-    const QDateTime when = QDateTime::fromString(m_updated, Qt::RFC2822Date);
-    const QString shown = when.isValid() ? when.toString(QStringLiteral("yyyy-MM-dd")) : m_updated;
-    return tr("Rates updated %1").arg(shown);
+QString Currency::symbol(const QString &code) const {
+    static const QHash<QString, QString> symbols = {
+        {QStringLiteral("USD"), QStringLiteral("$")}, {QStringLiteral("EUR"), QStringLiteral("€")},
+        {QStringLiteral("GBP"), QStringLiteral("£")}, {QStringLiteral("JPY"), QStringLiteral("¥")},
+        {QStringLiteral("CNY"), QStringLiteral("¥")}, {QStringLiteral("KRW"), QStringLiteral("₩")},
+        {QStringLiteral("INR"), QStringLiteral("₹")}, {QStringLiteral("RUB"), QStringLiteral("₽")},
+        {QStringLiteral("BRL"), QStringLiteral("R$")}, {QStringLiteral("MXN"), QStringLiteral("$")},
+        {QStringLiteral("CAD"), QStringLiteral("$")}, {QStringLiteral("AUD"), QStringLiteral("$")},
+        {QStringLiteral("NZD"), QStringLiteral("$")}, {QStringLiteral("CHF"), QStringLiteral("Fr")},
+        {QStringLiteral("SEK"), QStringLiteral("kr")}, {QStringLiteral("NOK"), QStringLiteral("kr")},
+        {QStringLiteral("DKK"), QStringLiteral("kr")}, {QStringLiteral("PLN"), QStringLiteral("zł")},
+        {QStringLiteral("CZK"), QStringLiteral("Kč")}, {QStringLiteral("HUF"), QStringLiteral("Ft")},
+        {QStringLiteral("TRY"), QStringLiteral("₺")}, {QStringLiteral("ZAR"), QStringLiteral("R")},
+        {QStringLiteral("ARS"), QStringLiteral("$")}, {QStringLiteral("CLP"), QStringLiteral("$")},
+        {QStringLiteral("COP"), QStringLiteral("$")}, {QStringLiteral("PEN"), QStringLiteral("S/")},
+        {QStringLiteral("UYU"), QStringLiteral("$U")}, {QStringLiteral("ILS"), QStringLiteral("₪")},
+        {QStringLiteral("THB"), QStringLiteral("฿")}, {QStringLiteral("VND"), QStringLiteral("₫")},
+        {QStringLiteral("IDR"), QStringLiteral("Rp")}, {QStringLiteral("MYR"), QStringLiteral("RM")},
+        {QStringLiteral("PHP"), QStringLiteral("₱")}, {QStringLiteral("SGD"), QStringLiteral("$")},
+        {QStringLiteral("HKD"), QStringLiteral("$")}, {QStringLiteral("TWD"), QStringLiteral("NT$")},
+        {QStringLiteral("BTC"), QStringLiteral("₿")}
+    };
+    const QString upper = code.trimmed().toUpper();
+    return symbols.value(upper, QStringLiteral("¤"));
 }
 
 void Currency::retranslate() {

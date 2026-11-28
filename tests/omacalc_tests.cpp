@@ -548,7 +548,7 @@ private slots:
             calculator.setTextScale(1);
             const QVariantMap size = calculator.defaultWindowSize();
             QCOMPARE(size.value(QStringLiteral("width")).toInt(), 400);
-            QCOMPARE(size.value(QStringLiteral("height")).toInt(), 760);
+            QCOMPARE(size.value(QStringLiteral("height")).toInt(), 840);
         }
         Backend reopened;
         QVERIFY(reopened.scientific());

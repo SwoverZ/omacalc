@@ -1001,10 +1001,10 @@ QVariantMap Backend::defaultWindowSize() const {
         scale = 1.0;
 
     // 400×568 is the design size; scientific mode adds a panel above the
-    // keypad and grows to 760 instead of widening the window.
+    // keypad and grows to 840 instead of widening the window.
     QVariantMap size;
     size.insert(QStringLiteral("width"), qMax(300, qRound(400 * scale)));
-    size.insert(QStringLiteral("height"), qMax(430, qRound((m_scientific ? 760 : 568) * scale)));
+    size.insert(QStringLiteral("height"), qMax(430, qRound((m_scientific ? 840 : 568) * scale)));
     return size;
 }
 

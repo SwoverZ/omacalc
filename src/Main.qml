@@ -20,7 +20,7 @@ ApplicationWindow {
     // the window downwards instead of widening the keypad, so the interface
     // keeps the same proportions on a narrow Hyprland window.
     readonly property int designWidth: 400
-    readonly property int designHeight: backend.scientific ? 760 : 568
+    readonly property int designHeight: backend.scientific ? 840 : 568
     readonly property real uiScale: Math.min(width / designWidth, height / designHeight)
 
     function mixColors(base, tint, amount) {
@@ -42,14 +42,32 @@ ApplicationWindow {
     }
 
     function openModes() {
-        modesMenu.popup(modesButton.x - win.scaledSize(150), modesButton.y + modesButton.height);
+        var pos = modesButton.mapToItem(face, 0, modesButton.height);
+        modesPopup.x = Math.min(Math.max(0, pos.x + modesButton.width - modesPopup.width),
+                                face.width - modesPopup.width);
+        modesPopup.y = pos.y + win.scaledSize(6);
+        modesPopup.open();
     }
 
     function openCurrency(target) {
+        var anchor = target === 1 ? primaryCodeArea : secondaryCodeArea;
+        var pos = anchor.mapToItem(face, 0, anchor.height);
         currencyPopup.target = target;
+        // The code area includes a little padding on the right; align the
+        // popup with the visible code and chevron instead of that padding.
+        var anchorRight = pos.x + anchor.width - win.scaledSize(10);
+        currencyPopup.x = Math.min(Math.max(0, anchorRight - currencyPopup.width),
+                                   face.width - currencyPopup.width);
+        currencyPopup.y = pos.y + win.scaledSize(6);
         searchField.text = "";
         currencyPopup.open();
         searchField.forceActiveFocus();
+        Qt.callLater(function() {
+            var codes = currency.filterCodes("");
+            var current = currencyPopup.target === 1 ? currency.primaryCode : currency.secondaryCode;
+            var index = codes.indexOf(current);
+            if (index >= 0) currencyList.positionViewAtIndex(index, ListView.Contain);
+        });
     }
 
     // The swap keeps the number on screen and carries the converted amount
@@ -82,29 +100,166 @@ ApplicationWindow {
         onActivated: win.close()
     }
 
-    Menu {
-        id: modesMenu
+    Popup {
+        id: modesPopup
         parent: face
-        width: win.scaledSize(200)
+        width: win.scaledSize(210)
+        height: win.scaledSize(124)
+        padding: win.scaledSize(6)
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onClosed: face.forceActiveFocus()
-        MenuItem {
-            text: qsTr("Basic")
-            checkable: true
-            checked: !backend.scientific
-            onTriggered: { if (backend.scientific) win.toggleScientific(); modesMenu.close(); }
+
+        background: Rectangle {
+            radius: win.scaledSize(12)
+            color: win.pageColor
+            border.width: 1
+            border.color: win.mixColors(win.pageColor, win.inkColor, 0.16)
         }
-        MenuItem {
-            text: qsTr("Scientific")
-            checkable: true
-            checked: backend.scientific
-            onTriggered: { if (!backend.scientific) win.toggleScientific(); modesMenu.close(); }
-        }
-        MenuSeparator {}
-        MenuItem {
-            text: qsTr("Convert")
-            checkable: true
-            checked: backend.convert
-            onTriggered: { backend.convert = checked; modesMenu.close(); }
+
+        Column {
+            anchors.fill: parent
+            spacing: 2
+
+            Item {
+                width: parent.width
+                height: win.scaledSize(34)
+                Rectangle {
+                    anchors.fill: parent
+                    radius: win.scaledSize(8)
+                    color: basicArea.containsMouse ? win.mixColors(win.pageColor, win.inkColor, 0.08) : "transparent"
+                }
+                UiIcon {
+                    anchors.left: parent.left
+                    anchors.leftMargin: win.scaledSize(6)
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "grid"
+                    size: win.scaledSize(15)
+                    color: win.inkColor
+                }
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: win.scaledSize(30)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Basic")
+                    color: win.inkColor
+                    font.family: "iA Writer Mono S"
+                    font.pixelSize: win.scaledSize(15)
+                }
+                UiIcon {
+                    visible: !backend.scientific
+                    anchors.right: parent.right
+                    anchors.rightMargin: win.scaledSize(6)
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "check"
+                    size: win.scaledSize(15)
+                    color: win.accentColor
+                }
+                MouseArea {
+                    id: basicArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: {
+                        if (backend.scientific) win.toggleScientific();
+                        modesPopup.close();
+                    }
+                }
+            }
+
+            Item {
+                width: parent.width
+                height: win.scaledSize(34)
+                Rectangle {
+                    anchors.fill: parent
+                    radius: win.scaledSize(8)
+                    color: scientificArea.containsMouse ? win.mixColors(win.pageColor, win.inkColor, 0.08) : "transparent"
+                }
+                UiIcon {
+                    anchors.left: parent.left
+                    anchors.leftMargin: win.scaledSize(6)
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "fx"
+                    size: win.scaledSize(15)
+                    color: win.inkColor
+                }
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: win.scaledSize(30)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Scientific")
+                    color: win.inkColor
+                    font.family: "iA Writer Mono S"
+                    font.pixelSize: win.scaledSize(15)
+                }
+                UiIcon {
+                    visible: backend.scientific
+                    anchors.right: parent.right
+                    anchors.rightMargin: win.scaledSize(6)
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "check"
+                    size: win.scaledSize(15)
+                    color: win.accentColor
+                }
+                MouseArea {
+                    id: scientificArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: {
+                        if (!backend.scientific) win.toggleScientific();
+                        modesPopup.close();
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: win.mixColors(win.pageColor, win.inkColor, 0.14)
+            }
+
+            Item {
+                width: parent.width
+                height: win.scaledSize(34)
+                Rectangle {
+                    anchors.fill: parent
+                    radius: win.scaledSize(8)
+                    color: convertArea.containsMouse ? win.mixColors(win.pageColor, win.inkColor, 0.08) : "transparent"
+                }
+                UiIcon {
+                    anchors.left: parent.left
+                    anchors.leftMargin: win.scaledSize(6)
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "convert"
+                    size: win.scaledSize(15)
+                    color: win.inkColor
+                }
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: win.scaledSize(30)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Convert")
+                    color: win.inkColor
+                    font.family: "iA Writer Mono S"
+                    font.pixelSize: win.scaledSize(15)
+                }
+                UiIcon {
+                    visible: backend.convert
+                    anchors.right: parent.right
+                    anchors.rightMargin: win.scaledSize(6)
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "check"
+                    size: win.scaledSize(15)
+                    color: win.accentColor
+                }
+                MouseArea {
+                    id: convertArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: {
+                        backend.convert = !backend.convert;
+                        modesPopup.close();
+                    }
+                }
+            }
         }
     }
 
@@ -171,45 +326,23 @@ ApplicationWindow {
                 anchors.right: parent.right
                 height: win.scaledSize(40)
 
-                Rectangle {
+                Item {
                     id: historyButton
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     width: win.scaledSize(40)
                     height: win.scaledSize(40)
-                    radius: width / 2
-                    color: win.mixColors(win.pageColor, win.inkColor,
-                        historyArea.containsMouse || historyArea.pressed ? 0.16 : 0.08)
 
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTr("History")
                     Accessible.onPressAction: historyPopup.open()
 
-                    Item {
+                    UiIcon {
                         anchors.centerIn: parent
-                        width: win.scaledSize(20)
-                        height: width
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: "transparent"
-                            border.width: Math.max(1, parent.width * 0.07)
-                            border.color: win.inkColor
-                        }
-                        Rectangle {
-                            x: parent.width / 2 - Math.max(1, parent.width * 0.035)
-                            y: parent.height * 0.22
-                            width: Math.max(2, parent.width * 0.07)
-                            height: parent.height * 0.3
-                            color: win.inkColor
-                        }
-                        Rectangle {
-                            x: parent.width / 2
-                            y: parent.height / 2 - Math.max(1, parent.width * 0.035)
-                            width: parent.width * 0.24
-                            height: Math.max(2, parent.width * 0.07)
-                            color: win.inkColor
-                        }
+                        name: "clock"
+                        size: win.scaledSize(20)
+                        color: win.inkColor
+                        opacity: historyArea.containsMouse || historyArea.pressed ? 1.0 : 0.75
                     }
                     MouseArea {
                         id: historyArea
@@ -219,33 +352,23 @@ ApplicationWindow {
                     }
                 }
 
-                Rectangle {
+                Item {
                     id: modesButton
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     width: win.scaledSize(40)
                     height: win.scaledSize(40)
-                    radius: width / 2
-                    color: win.mixColors(win.pageColor, win.inkColor,
-                        modesArea.containsMouse || modesArea.pressed ? 0.16 : 0.08)
 
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTr("Modes")
                     Accessible.onPressAction: win.openModes()
 
-                    Grid {
+                    UiIcon {
                         anchors.centerIn: parent
-                        rows: 3
-                        columns: 3
-                        spacing: win.scaledSize(3)
-                        Repeater {
-                            model: 9
-                            Rectangle {
-                                width: win.scaledSize(4)
-                                height: win.scaledSize(4)
-                                color: win.inkColor
-                            }
-                        }
+                        name: "grid"
+                        size: win.scaledSize(20)
+                        color: win.inkColor
+                        opacity: modesArea.containsMouse || modesArea.pressed ? 1.0 : 0.75
                     }
                     MouseArea {
                         id: modesArea
@@ -274,7 +397,7 @@ ApplicationWindow {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: win.scaledSize(backend.convert ? 108 : 80)
+                height: win.scaledSize(backend.convert ? 100 : 80)
 
                 Text {
                     id: swapButton
@@ -303,57 +426,102 @@ ApplicationWindow {
                     anchors.right: parent.right
 
                     Text {
-                        id: primaryText
+                        id: primaryAmount
                         anchors.top: parent.top
                         anchors.left: parent.left
-                        anchors.right: parent.right
+                        anchors.right: primaryCodeArea.visible ? primaryCodeArea.left : parent.right
+                        anchors.rightMargin: primaryCodeArea.visible ? win.scaledSize(8) : 0
                         horizontalAlignment: Text.AlignRight
                         verticalAlignment: Text.AlignTop
-                        text: backend.convert ? backend.formatValue(backend.value) + " " + currency.primaryCode : backend.display
+                        text: backend.convert ? backend.formatValue(backend.value) : backend.display
                         color: win.inkColor
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: win.scaledSize(22)
                         font.family: "iA Writer Mono S"
                         font.pixelSize: win.scaledSize(backend.convert ? 52 : 76)
+                    }
 
+                    Item {
+                        id: primaryCodeArea
+                        visible: backend.convert
+                        anchors.right: parent.right
+                        anchors.bottom: primaryAmount.bottom
+                        anchors.bottomMargin: win.scaledSize(8)
+                        height: win.scaledSize(26)
+                        width: primaryCodeText.implicitWidth + win.scaledSize(20)
+
+                        Text {
+                            id: primaryCodeText
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: currency.primaryCode
+                            color: win.inkColor
+                            font.family: "iA Writer Mono S"
+                            font.pixelSize: win.scaledSize(21)
+                        }
+                        Text {
+                            anchors.left: primaryCodeText.right
+                            anchors.leftMargin: win.scaledSize(3)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "\u25be"
+                            color: win.mutedColor
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: win.scaledSize(13)
+                        }
                         MouseArea {
                             anchors.fill: parent
-                            onClicked: { if (backend.convert) win.openCurrency(1); }
+                            onClicked: win.openCurrency(1)
                         }
                     }
 
                     Text {
-                        id: secondaryText
+                        id: secondaryAmount
                         visible: backend.convert
-                        anchors.top: primaryText.bottom
-                        anchors.topMargin: win.scaledSize(4)
                         anchors.left: parent.left
-                        anchors.right: parent.right
+                        anchors.right: secondaryCodeArea.left
+                        anchors.rightMargin: win.scaledSize(8)
+                        anchors.top: primaryAmount.bottom
+                        anchors.topMargin: win.scaledSize(6)
                         horizontalAlignment: Text.AlignRight
                         text: backend.formatValue(currency.convert(backend.value, currency.primaryCode, currency.secondaryCode))
-                              + " " + currency.secondaryCode
                         color: win.mutedColor
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: win.scaledSize(16)
                         font.family: "iA Writer Mono S"
                         font.pixelSize: win.scaledSize(34)
+                    }
 
+                    Item {
+                        id: secondaryCodeArea
+                        visible: backend.convert
+                        anchors.right: parent.right
+                        anchors.bottom: secondaryAmount.bottom
+                        anchors.bottomMargin: win.scaledSize(4)
+                        height: win.scaledSize(22)
+                        width: secondaryCodeText.implicitWidth + win.scaledSize(18)
+
+                        Text {
+                            id: secondaryCodeText
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: currency.secondaryCode
+                            color: win.mutedColor
+                            font.family: "iA Writer Mono S"
+                            font.pixelSize: win.scaledSize(17)
+                        }
+                        Text {
+                            anchors.left: secondaryCodeText.right
+                            anchors.leftMargin: win.scaledSize(3)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "\u25be"
+                            color: win.mutedColor
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: win.scaledSize(11)
+                        }
                         MouseArea {
                             anchors.fill: parent
                             onClicked: win.openCurrency(2)
                         }
-                    }
-
-                    Text {
-                        visible: backend.convert
-                        anchors.bottom: parent.bottom
-                        anchors.left: parent.left
-                        width: parent.width * 0.6
-                        text: currency.updatedLabel
-                        color: win.mutedColor
-                        elide: Text.ElideLeft
-                        font.family: "iA Writer Mono S"
-                        font.pixelSize: win.scaledSize(11)
                     }
                 }
             }
@@ -376,10 +544,10 @@ ApplicationWindow {
             anchors.right: parent.right
             anchors.bottom: keypad.top
             anchors.bottomMargin: win.scaledSize(8)
-            height: win.scaledSize(200)
+            height: win.scaledSize(240)
             columns: 4
-            rowSpacing: win.scaledSize(5)
-            columnSpacing: win.scaledSize(7)
+            rowSpacing: win.scaledSize(8)
+            columnSpacing: win.scaledSize(10)
 
             Repeater {
                 model: win.scientificKeys
@@ -405,7 +573,7 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: Math.round(parent.height * (backend.scientific ? 0.46 : 0.68))
+            height: Math.round(parent.height * (backend.scientific ? 0.42 : 0.68))
             columns: 4
             rowSpacing: win.scaledSize(12)
             columnSpacing: win.scaledSize(12)
@@ -457,8 +625,17 @@ ApplicationWindow {
                 Item {
                     width: parent.width
                     height: win.scaledSize(26)
-                    Text {
+                    UiIcon {
+                        id: historyTitleIcon
                         anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "clock"
+                        size: win.scaledSize(14)
+                        color: win.mutedColor
+                    }
+                    Text {
+                        anchors.left: historyTitleIcon.right
+                        anchors.leftMargin: win.scaledSize(6)
                         anchors.verticalCenter: parent.verticalCenter
                         text: qsTr("History")
                         color: win.inkColor
@@ -512,10 +689,11 @@ ApplicationWindow {
             id: currencyPopup
             parent: face
             property int target: 1
-            x: Math.max(0, parent.width - win.scaledSize(170))
+            readonly property string selectedCode: target === 1 ? currency.primaryCode : currency.secondaryCode
+            x: Math.max(0, parent.width - win.scaledSize(232))
             y: win.scaledSize(180)
-            width: win.scaledSize(170)
-            height: win.scaledSize(260)
+            width: win.scaledSize(232)
+            height: win.scaledSize(300)
             padding: win.scaledSize(8)
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
             onClosed: face.forceActiveFocus()
@@ -525,41 +703,121 @@ ApplicationWindow {
                 color: win.pageColor
                 border.width: 1
                 border.color: win.mixColors(win.pageColor, win.inkColor, 0.16)
-                radius: win.scaledSize(10)
+                radius: win.scaledSize(12)
                 z: -1
             }
 
             Column {
                 anchors.fill: parent
-                spacing: win.scaledSize(4)
+                spacing: win.scaledSize(6)
 
-                TextField {
-                    id: searchField
+                Item {
+                    id: searchBox
                     width: parent.width
-                    placeholderText: qsTr("Search")
-                    font.pixelSize: win.scaledSize(14)
-                    Material.theme: win.Material.theme
-                    Material.accent: win.accentColor
+                    height: win.scaledSize(36)
+
+                    TextField {
+                        id: searchField
+                        anchors.fill: parent
+                        leftPadding: win.scaledSize(30)
+                        rightPadding: win.scaledSize(10)
+                        topPadding: 0
+                        bottomPadding: 0
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: win.inkColor
+                        font.family: "iA Writer Mono S"
+                        font.pixelSize: win.scaledSize(14)
+                        Material.theme: win.Material.theme
+                        Material.accent: win.accentColor
+
+                        background: Rectangle {
+                            radius: win.scaledSize(8)
+                            color: win.mixColors(win.pageColor, win.inkColor, 0.06)
+                            border.width: 1
+                            border.color: searchField.activeFocus
+                                ? win.accentColor
+                                : win.mixColors(win.pageColor, win.inkColor, 0.12)
+                        }
+                    }
+                    UiIcon {
+                        anchors.left: parent.left
+                        anchors.leftMargin: win.scaledSize(10)
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "search"
+                        size: win.scaledSize(14)
+                        color: searchField.activeFocus ? win.accentColor : win.mutedColor
+                    }
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: win.scaledSize(30)
+                        anchors.right: parent.right
+                        anchors.rightMargin: win.scaledSize(10)
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: searchField.text.length === 0 && !searchField.activeFocus
+                        text: qsTr("Search")
+                        color: win.mutedColor
+                        font.family: "iA Writer Mono S"
+                        font.pixelSize: win.scaledSize(14)
+                    }
                 }
 
                 ListView {
+                    id: currencyList
                     width: parent.width
-                    height: parent.height - searchField.height - win.scaledSize(4)
+                    height: parent.height - searchBox.height - win.scaledSize(6)
                     model: currency.filterCodes(searchField.text)
                     clip: true
                     delegate: Item {
                         width: ListView.view.width
-                        height: win.scaledSize(30)
-                        Text {
+                        height: win.scaledSize(34)
+
+                        Rectangle {
                             anchors.fill: parent
-                            verticalAlignment: Text.AlignVCenter
+                            anchors.margins: win.scaledSize(1)
+                            radius: win.scaledSize(8)
+                            color: rowArea.containsMouse
+                                ? win.mixColors(win.pageColor, win.inkColor, 0.08)
+                                : "transparent"
+                        }
+                        Text {
+                            id: symbolText
+                            anchors.left: parent.left
+                            anchors.leftMargin: win.scaledSize(8)
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: win.scaledSize(26)
+                            horizontalAlignment: Text.AlignHCenter
+                            text: currency.symbol(modelData)
+                            color: win.mutedColor
+                            font.family: "iA Writer Mono S"
+                            font.pixelSize: win.scaledSize(14)
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: win.scaledSize(9)
+                        }
+                        Text {
+                            anchors.left: symbolText.right
+                            anchors.leftMargin: win.scaledSize(8)
+                            anchors.right: checkIcon.visible ? checkIcon.left : parent.right
+                            anchors.rightMargin: win.scaledSize(8)
+                            anchors.verticalCenter: parent.verticalCenter
                             text: modelData
                             color: win.inkColor
                             font.family: "iA Writer Mono S"
                             font.pixelSize: win.scaledSize(15)
                         }
+                        UiIcon {
+                            id: checkIcon
+                            visible: modelData === currencyPopup.selectedCode
+                            anchors.right: parent.right
+                            anchors.rightMargin: win.scaledSize(8)
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "check"
+                            size: win.scaledSize(14)
+                            color: win.accentColor
+                        }
                         MouseArea {
+                            id: rowArea
                             anchors.fill: parent
+                            hoverEnabled: true
                             onClicked: {
                                 if (currencyPopup.target === 1) currency.setPrimaryCode(modelData);
                                 else currency.setSecondaryCode(modelData);

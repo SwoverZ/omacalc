@@ -1,6 +1,6 @@
 # Omacalc
 
-A dead-simple calculator built with Qt Quick and C++ that automatically follows the Omarchy theme and system dark/light mode.
+A dead-simple calculator built with Qt Quick and C++ that automatically follows the Omarchy theme and system dark/light mode. It appears in the Omarchy menu as **Calculator**.
 
 <img width="800" alt="Omacalc with the Tokyo Night theme" src="screenshots/omacalc.png" />
 
@@ -29,9 +29,9 @@ while with `×`, `÷`, or `^` — or on its own — it simply divides by 100.
 ## Modes
 
 The button at the top right opens a menu with **Basic** and **Scientific**
-(exclusive) and a **Convert** check box (independent). Scientific mode adds a
-collapsible panel above the basic keypad and the window grows downwards to fit;
-the choice is remembered. It adds parentheses, `sin`/`cos`/`tan` and their
+(exclusive) and a **Convert** option (independent); the active choices are
+marked with a check. Scientific mode adds a collapsible panel above the basic
+keypad and the window grows downwards to fit; the choice is remembered. It adds parentheses, `sin`/`cos`/`tan` and their
 inverses, `ln`, `log`, `e^x`, `√`, `x²`, `x³`, `1/x`, `n!`, `x^y`, and the
 constants `π` and `e`.
 

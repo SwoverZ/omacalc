@@ -20,7 +20,6 @@ class Currency : public QObject {
     Q_PROPERTY(QString primaryCode READ primaryCode WRITE setPrimaryCode NOTIFY primaryChanged)
     Q_PROPERTY(QString secondaryCode READ secondaryCode WRITE setSecondaryCode NOTIFY secondaryChanged)
     Q_PROPERTY(double rate READ rate NOTIFY ratesChanged)
-    Q_PROPERTY(QString updatedLabel READ updatedLabel NOTIFY ratesChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
 
 public:
@@ -33,7 +32,6 @@ public:
     QString primaryCode() const { return m_primary; }
     QString secondaryCode() const { return m_secondary; }
     double rate() const;
-    QString updatedLabel() const;
     bool loading() const { return m_loading; }
 
     Q_INVOKABLE void setPrimaryCode(const QString &code);
@@ -42,6 +40,7 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE double convert(double amount, const QString &from, const QString &to) const;
     Q_INVOKABLE QStringList filterCodes(const QString &query) const;
+    Q_INVOKABLE QString symbol(const QString &code) const;
     Q_INVOKABLE void retranslate();
 
     static double convertWith(double amount, double fromRate, double toRate);
