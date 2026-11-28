@@ -10,6 +10,7 @@
 #include <QSettings>
 #include <QTextStream>
 #include <QVariantMap>
+#include <QWindow>
 #include <cmath>
 
 namespace {
@@ -1006,6 +1007,17 @@ QVariantMap Backend::defaultWindowSize() const {
     size.insert(QStringLiteral("width"), qMax(300, qRound(400 * scale)));
     size.insert(QStringLiteral("height"), qMax(430, qRound((m_scientific ? 840 : 568) * scale)));
     return size;
+}
+
+void Backend::resizeWindow(int width, int height) {
+    const QList<QWindow *> windows = QGuiApplication::topLevelWindows();
+    for (QWindow *window : windows) {
+        if (window->isVisible()) {
+            window->resize(width, height);
+            window->requestActivate();
+            return;
+        }
+    }
 }
 
 void Backend::discardSavedWindowGeometry() {

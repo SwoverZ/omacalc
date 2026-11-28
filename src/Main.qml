@@ -61,6 +61,9 @@ ApplicationWindow {
         }
         width = size.width;
         height = Math.max(minimumHeight, size.height);
+        // Some Wayland compositors defer a client-driven resize. Issue it
+        // again on the QWindow after the current event loop turn.
+        Qt.callLater(function() { backend.resizeWindow(size.width, size.height); });
     }
 
     Connections {
@@ -345,10 +348,11 @@ ApplicationWindow {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: divider.top
             anchors.leftMargin: win.scaledSize(8)
             anchors.rightMargin: win.scaledSize(8)
-            anchors.bottomMargin: win.scaledSize(24)
+            // Reserve room for the header, expression and both currency
+            // lines so the swap arrows can never overlap the expression.
+            height: win.scaledSize(backend.convert ? 176 : 156)
 
             Item {
                 id: headerRow
@@ -562,69 +566,74 @@ ApplicationWindow {
             id: divider
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: backend.scientific ? scientificPad.top : keypad.top
-            anchors.bottomMargin: win.scaledSize(backend.scientific ? 10 : 22)
+            anchors.top: displayArea.bottom
+            anchors.topMargin: win.scaledSize(backend.scientific ? 10 : 22)
             height: 1
             color: win.mixColors(win.pageColor, win.inkColor, 0.16)
         }
 
-        GridLayout {
-            id: scientificPad
-            visible: backend.scientific
+        ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: keypad.top
-            anchors.bottomMargin: win.scaledSize(8)
-            height: win.scaledSize(240)
-            columns: 4
-            rowSpacing: win.scaledSize(8)
-            columnSpacing: win.scaledSize(10)
+            anchors.top: divider.bottom
+            anchors.topMargin: win.scaledSize(backend.scientific ? 10 : 8)
+            anchors.bottom: parent.bottom
+            spacing: win.scaledSize(8)
 
-            Repeater {
-                model: win.scientificKeys
-                CalcButton {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: 1
-                    Layout.preferredHeight: 1
-                    label: modelData.key === "angle" ? (backend.degrees ? "deg" : "rad") : modelData.label
-                    keyValue: modelData.key
-                    kind: "function"
-                    accessibleName: modelData.name === undefined ? "" : modelData.name
-                    pageColor: win.pageColor
-                    inkColor: win.inkColor
-                    accentColor: win.accentColor
-                    onActivated: backend.pressKey(keyValue)
+            GridLayout {
+                id: scientificPad
+                visible: backend.scientific
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+                Layout.preferredHeight: win.scaledSize(240)
+                columns: 4
+                rowSpacing: win.scaledSize(8)
+                columnSpacing: win.scaledSize(10)
+
+                Repeater {
+                    model: win.scientificKeys
+                    CalcButton {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 1
+                        label: modelData.key === "angle" ? (backend.degrees ? "deg" : "rad") : modelData.label
+                        keyValue: modelData.key
+                        kind: "function"
+                        accessibleName: modelData.name === undefined ? "" : modelData.name
+                        pageColor: win.pageColor
+                        inkColor: win.inkColor
+                        accentColor: win.accentColor
+                        onActivated: backend.pressKey(keyValue)
+                    }
                 }
             }
-        }
 
-        GridLayout {
-            id: keypad
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: Math.round(parent.height * (backend.scientific ? 0.42 : 0.68))
-            columns: 4
-            rowSpacing: win.scaledSize(12)
-            columnSpacing: win.scaledSize(12)
+            GridLayout {
+                id: keypad
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                columns: 4
+                rowSpacing: win.scaledSize(12)
+                columnSpacing: win.scaledSize(12)
 
-            Repeater {
-                model: win.basicKeys
-                CalcButton {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: 1
-                    Layout.preferredHeight: 1
-                    label: modelData.label
-                    keyValue: modelData.key
-                    kind: modelData.kind
-                    accessibleName: modelData.name === undefined ? "" : modelData.name
-                    iconName: modelData.icon === undefined ? "" : modelData.icon
-                    pageColor: win.pageColor
-                    inkColor: win.inkColor
-                    accentColor: win.accentColor
-                    onActivated: backend.pressKey(keyValue)
+                Repeater {
+                    model: win.basicKeys
+                    CalcButton {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 1
+                        label: modelData.label
+                        keyValue: modelData.key
+                        kind: modelData.kind
+                        accessibleName: modelData.name === undefined ? "" : modelData.name
+                        iconName: modelData.icon === undefined ? "" : modelData.icon
+                        pageColor: win.pageColor
+                        inkColor: win.inkColor
+                        accentColor: win.accentColor
+                        onActivated: backend.pressKey(keyValue)
+                    }
                 }
             }
         }

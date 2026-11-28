@@ -68,6 +68,7 @@ public:
     // Launch size for the current text scale. Not a live binding: the window
     // reads it once, and a later scale change waits until the next launch.
     Q_INVOKABLE QVariantMap defaultWindowSize() const;
+    Q_INVOKABLE void resizeWindow(int width, int height);
 
 signals:
     void calculationChanged();
