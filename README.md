@@ -46,6 +46,7 @@ Everything works from the keyboard too:
   operators, and parentheses.
   The numpad enters digits whether or not NumLock is on.
 - `Enter` or `=` calculates.
+- `Up` brings back an earlier expression from this session, newest first.
 - `Backspace` deletes the last digit.
 - `C` or `Escape` clears.
 - `S` toggles the sign.

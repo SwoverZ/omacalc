@@ -304,11 +304,16 @@ void Backend::pressKey(const QString &key) {
     } else if (key == QStringLiteral("scientific")) {
         setScientific(!m_scientific);
         return;
+    } else if (key == QStringLiteral("recall")) {
+        recallPrevious();
     } else if (functionKeys.contains(key)) {
         pressFunction(key);
     } else {
         return;
     }
+
+    if (key != QStringLiteral("recall"))
+        m_recallIndex = -1;
 
     emit calculationChanged();
 }
@@ -417,6 +422,9 @@ void Backend::pressEquals() {
         m_resultValue = value;
         m_result = formatNumber(value);
         m_justEvaluated = true;
+        m_history.append(finalTokens);
+        if (m_history.size() > 16)
+            m_history.removeFirst();
     }
     m_tokens.clear();
     m_entry.clear();
@@ -809,6 +817,22 @@ QString Backend::formatNumber(double value) {
     return QString::number(value, 'g', 15);
 }
 
+void Backend::recallPrevious() {
+    if (m_history.isEmpty())
+        return;
+    if (m_recallIndex < 0)
+        m_recallIndex = m_history.size();
+    if (m_recallIndex == 0)
+        return;
+    --m_recallIndex;
+    // Loaded as if just typed, so the last number is the entry and can be edited.
+    m_tokens = m_history.at(m_recallIndex);
+    m_entry = m_tokens.takeLast();
+    m_errored = false;
+    clearEvaluation();
+    emit calculationChanged();
+}
+
 // Separates the whole-number digits into groups of three with commas, so
 // 1234567.891 reads as 1,234,567.891. Only presentation goes through here:
 // tokens, entries, and results stay plain so parsing and chaining never see a
@@ -866,6 +890,7 @@ void Backend::pasteNumber() {
         pressClear();
     m_entry = formatNumber(value);
     m_entryComputed = false;
+    m_recallIndex = -1;
     emit calculationChanged();
 }
 
