@@ -1019,6 +1019,10 @@ QVariantMap Backend::defaultWindowSize() const {
     return size;
 }
 
+bool Backend::isHyprland() const {
+    return qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE");
+}
+
 void Backend::resizeWindow(int width, int height) {
     // On Hyprland, only ask the compositor: a local QWindow resize would
     // repaint the new (smaller) content immediately while the frame is still

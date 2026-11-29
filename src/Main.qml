@@ -59,7 +59,9 @@ ApplicationWindow {
             size.height = Math.round(size.height * factor);
             size.width = Math.round(size.width * factor);
         }
-        if (startup) {
+        // Under Hyprland the compositor owns the animated resize; elsewhere
+        // the QML window size is authoritative and must be set directly.
+        if (startup || !backend.isHyprland()) {
             width = size.width;
             height = Math.max(minimumHeight, size.height);
         }
@@ -570,7 +572,7 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: displayArea.bottom
-            anchors.topMargin: win.scaledSize(backend.scientific ? 10 : 22)
+            anchors.topMargin: win.scaledSize(16)
             height: 1
             color: win.mixColors(win.pageColor, win.inkColor, 0.16)
         }
@@ -579,16 +581,32 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: divider.bottom
-            anchors.topMargin: win.scaledSize(backend.scientific ? 10 : 8)
+            anchors.topMargin: win.scaledSize(10)
             anchors.bottom: parent.bottom
-            spacing: win.scaledSize(8)
+            spacing: win.scaledSize(8) * scientificPad.opacity
 
             GridLayout {
                 id: scientificPad
-                visible: backend.scientific
+                visible: opacity > 0.01
+                clip: true
                 Layout.fillWidth: true
                 Layout.fillHeight: false
-                Layout.preferredHeight: win.scaledSize(240)
+                Layout.preferredHeight: win.scaledSize(240) * opacity
+
+                Connections {
+                    target: backend
+                    function onScientificChanged() {
+                        padAnimation.to = backend.scientific ? 1 : 0;
+                        padAnimation.start();
+                    }
+                }
+                PropertyAnimation {
+                    id: padAnimation
+                    target: scientificPad
+                    property: "opacity"
+                    duration: 240
+                    easing.type: Easing.InOutCubic
+                }
                 columns: 4
                 rowSpacing: win.scaledSize(8)
                 columnSpacing: win.scaledSize(10)

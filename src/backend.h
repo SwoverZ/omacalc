@@ -70,6 +70,7 @@ public:
     // reads it once, and a later scale change waits until the next launch.
     Q_INVOKABLE QVariantMap defaultWindowSize() const;
     Q_INVOKABLE void resizeWindow(int width, int height);
+    Q_INVOKABLE bool isHyprland() const;
 
 signals:
     void calculationChanged();
