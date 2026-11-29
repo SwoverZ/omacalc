@@ -65,6 +65,7 @@ public:
     Q_INVOKABLE void clearHistory();
     Q_INVOKABLE void setValue(double value);
     Q_INVOKABLE QString formatValue(double value) const;
+    Q_INVOKABLE QString formatConverted(double value) const;
     // Launch size for the current text scale. Not a live binding: the window
     // reads it once, and a later scale change waits until the next launch.
     Q_INVOKABLE QVariantMap defaultWindowSize() const;

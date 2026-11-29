@@ -49,7 +49,7 @@ ApplicationWindow {
         return Math.max(1, Math.round(pixels * uiScale));
     }
 
-    function applyDefaultSize() {
+    function applyDefaultSize(startup) {
         var size = backend.defaultWindowSize();
         // A floating window can be limited by the monitor work area. Scale the
         // whole design down instead of clipping the keypad.
@@ -59,16 +59,18 @@ ApplicationWindow {
             size.height = Math.round(size.height * factor);
             size.width = Math.round(size.width * factor);
         }
-        width = size.width;
-        height = Math.max(minimumHeight, size.height);
-        // Some Wayland compositors defer a client-driven resize. Issue it
-        // again on the QWindow after the current event loop turn.
+        if (startup) {
+            width = size.width;
+            height = Math.max(minimumHeight, size.height);
+        }
+        // Do not change the QML height at runtime: if the compositor ignores a
+        // client resize that would desync the layout from the real window.
         Qt.callLater(function() { backend.resizeWindow(size.width, size.height); });
     }
 
     Connections {
         target: backend
-        function onScientificChanged() { win.applyDefaultSize(); }
+        function onScientificChanged() { win.applyDefaultSize(false); }
     }
 
     function toggleScientific() {
@@ -518,7 +520,7 @@ ApplicationWindow {
                         anchors.top: primaryAmount.bottom
                         anchors.topMargin: win.scaledSize(6)
                         horizontalAlignment: Text.AlignRight
-                        text: backend.formatValue(currency.convert(backend.value, currency.primaryCode, currency.secondaryCode))
+                        text: backend.formatConverted(currency.convert(backend.value, currency.primaryCode, currency.secondaryCode))
                         color: win.mutedColor
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: win.scaledSize(16)
@@ -907,7 +909,7 @@ ApplicationWindow {
     ]
 
     Component.onCompleted: {
-        applyDefaultSize();
+        applyDefaultSize(true);
         visible = true;
         face.forceActiveFocus();
         // The window may only become active after this callback, so retry

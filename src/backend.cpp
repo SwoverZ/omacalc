@@ -5,6 +5,10 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
 #include <QLocale>
 #include <QRegularExpression>
 #include <QSettings>
@@ -927,6 +931,12 @@ QString Backend::formatValue(double value) const {
     return groupDigits(formatNumber(value));
 }
 
+QString Backend::formatConverted(double value) const {
+    // Only the converted amount is rounded; the entered value keeps full
+    // precision so the source side of the conversion is unaffected.
+    return groupDigits(QLocale::c().toString(value, 'f', 2));
+}
+
 double Backend::value() const {
     if (m_errored)
         return 0;
@@ -1012,11 +1022,35 @@ QVariantMap Backend::defaultWindowSize() const {
 void Backend::resizeWindow(int width, int height) {
     const QList<QWindow *> windows = QGuiApplication::topLevelWindows();
     for (QWindow *window : windows) {
-        if (window->isVisible()) {
+        if (window->isVisible())
             window->resize(width, height);
-            window->requestActivate();
-            return;
-        }
+    }
+
+    // Hyprland can ignore client-driven resizes for floating windows, so ask
+    // the compositor directly, targeting this process' own window.
+    if (!qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE"))
+        return;
+
+    QProcess clients;
+    clients.start(QStringLiteral("hyprctl"), {QStringLiteral("clients"), QStringLiteral("-j")});
+    if (!clients.waitForFinished(2000))
+        return;
+
+    const QJsonDocument document = QJsonDocument::fromJson(clients.readAllStandardOutput());
+    const int pid = static_cast<int>(QCoreApplication::applicationPid());
+    for (const QJsonValue &entry : document.array()) {
+        const QJsonObject client = entry.toObject();
+        if (client.value(QStringLiteral("pid")).toInt() != pid)
+            continue;
+        const QString address = client.value(QStringLiteral("address")).toString();
+        if (address.isEmpty())
+            break;
+        const QString dispatcher = QStringLiteral(
+            "hl.dsp.window.resize({ window = 'address:%1', x = %2, y = %3 })")
+            .arg(address).arg(width).arg(height);
+        QProcess::startDetached(QStringLiteral("hyprctl"),
+                                {QStringLiteral("dispatch"), dispatcher});
+        break;
     }
 }
 
