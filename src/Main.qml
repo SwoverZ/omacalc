@@ -587,6 +587,8 @@ ApplicationWindow {
 
             GridLayout {
                 id: scientificPad
+                opacity: 0
+                Component.onCompleted: opacity = backend.scientific ? 1 : 0
                 visible: opacity > 0.01
                 clip: true
                 Layout.fillWidth: true
