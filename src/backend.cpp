@@ -1020,16 +1020,17 @@ QVariantMap Backend::defaultWindowSize() const {
 }
 
 void Backend::resizeWindow(int width, int height) {
-    const QList<QWindow *> windows = QGuiApplication::topLevelWindows();
-    for (QWindow *window : windows) {
-        if (window->isVisible())
-            window->resize(width, height);
-    }
-
-    // Hyprland can ignore client-driven resizes for floating windows, so ask
-    // the compositor directly, targeting this process' own window.
-    if (!qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE"))
+    // On Hyprland, only ask the compositor: a local QWindow resize would
+    // repaint the new (smaller) content immediately while the frame is still
+    // animating, leaving a transparent strip until the animation ends.
+    if (!qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE")) {
+        const QList<QWindow *> windows = QGuiApplication::topLevelWindows();
+        for (QWindow *window : windows) {
+            if (window->isVisible())
+                window->resize(width, height);
+        }
         return;
+    }
 
     QProcess clients;
     clients.start(QStringLiteral("hyprctl"), {QStringLiteral("clients"), QStringLiteral("-j")});

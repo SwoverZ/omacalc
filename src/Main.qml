@@ -354,7 +354,7 @@ ApplicationWindow {
             anchors.rightMargin: win.scaledSize(8)
             // Reserve room for the header, expression and both currency
             // lines so the swap arrows can never overlap the expression.
-            height: win.scaledSize(backend.convert ? 176 : 156)
+            height: win.scaledSize(backend.convert ? 196 : 168)
 
             Item {
                 id: headerRow
@@ -432,6 +432,7 @@ ApplicationWindow {
             Item {
                 id: amountArea
                 anchors.bottom: parent.bottom
+                anchors.bottomMargin: win.scaledSize(backend.convert ? 20 : 12)
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: win.scaledSize(backend.convert ? 100 : 80)
