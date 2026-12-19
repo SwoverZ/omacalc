@@ -79,6 +79,66 @@ Item {
         font.family: "JetBrainsMono Nerd Font"
         font.pixelSize: root.size * 0.92
     }
+    Canvas {
+        visible: root.name === "back"
+        anchors.fill: parent
+        onPaint: {
+            var context = getContext("2d");
+            context.reset();
+            context.strokeStyle = String(root.color);
+            context.lineWidth = Math.max(1.4, root.size * 0.1);
+            context.lineCap = "round";
+            context.lineJoin = "round";
+            context.beginPath();
+            context.moveTo(root.size * 0.84, root.size * 0.5);
+            context.lineTo(root.size * 0.3, root.size * 0.5);
+            context.moveTo(root.size * 0.54, root.size * 0.26);
+            context.lineTo(root.size * 0.28, root.size * 0.5);
+            context.lineTo(root.size * 0.54, root.size * 0.74);
+            context.stroke();
+        }
+        Connections {
+            target: root
+            function onColorChanged() { requestPaint(); }
+            function onWidthChanged() { requestPaint(); }
+            function onHeightChanged() { requestPaint(); }
+        }
+    }
+
+    Canvas {
+        visible: root.name === "trash"
+        anchors.fill: parent
+        onPaint: {
+            var context = getContext("2d");
+            context.reset();
+            context.strokeStyle = String(root.color);
+            context.lineWidth = Math.max(1.2, root.size * 0.09);
+            context.lineCap = "round";
+            context.lineJoin = "round";
+            context.beginPath();
+            context.moveTo(root.size * 0.18, root.size * 0.3);
+            context.lineTo(root.size * 0.82, root.size * 0.3);
+            context.moveTo(root.size * 0.42, root.size * 0.3);
+            context.lineTo(root.size * 0.44, root.size * 0.19);
+            context.lineTo(root.size * 0.56, root.size * 0.19);
+            context.lineTo(root.size * 0.58, root.size * 0.3);
+            context.moveTo(root.size * 0.27, root.size * 0.4);
+            context.lineTo(root.size * 0.32, root.size * 0.84);
+            context.lineTo(root.size * 0.68, root.size * 0.84);
+            context.lineTo(root.size * 0.73, root.size * 0.4);
+            context.moveTo(root.size * 0.43, root.size * 0.52);
+            context.lineTo(root.size * 0.43, root.size * 0.72);
+            context.moveTo(root.size * 0.57, root.size * 0.52);
+            context.lineTo(root.size * 0.57, root.size * 0.72);
+            context.stroke();
+        }
+        Connections {
+            target: root
+            function onColorChanged() { requestPaint(); }
+            function onWidthChanged() { requestPaint(); }
+            function onHeightChanged() { requestPaint(); }
+        }
+    }
 
     Canvas {
         visible: root.name === "search"

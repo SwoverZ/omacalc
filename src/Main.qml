@@ -13,7 +13,7 @@ ApplicationWindow {
     title: qsTr("Calculator")
 
     onActiveChanged: {
-        if (active && !historyPopup.opened && !currencyPopup.opened && !modesPopup.opened)
+        if (active && !historyOpen && !currencyPopup.opened && !modesPopup.opened)
             face.forceActiveFocus();
     }
 
@@ -77,6 +77,61 @@ ApplicationWindow {
 
     function toggleScientific() {
         backend.scientific = !backend.scientific;
+    }
+
+    // History subview state. The slide offset animates together with the
+    // views' fades so the transition reads as one motion.
+    property bool historyOpen: false
+    property bool confirmClear: false
+    property real historySlideX: 48
+
+    Behavior on historySlideX {
+        NumberAnimation {
+            duration: 240
+            easing.type: Easing.InOutCubic
+        }
+    }
+
+    Timer {
+        id: clearConfirmTimer
+        interval: 3000
+        onTriggered: win.confirmClear = false
+    }
+
+    function openHistory() {
+        confirmClear = false;
+        historyOpen = true;
+        historySlideX = 0;
+    }
+
+    function closeHistory() {
+        historyOpen = false;
+        confirmClear = false;
+        clearConfirmTimer.stop();
+        historySlideX = 48;
+        face.forceActiveFocus();
+    }
+
+    function toggleHistory() {
+        if (historyOpen) closeHistory();
+        else openHistory();
+    }
+
+    // The top-right button opens Modes normally; inside the history subview
+    // it is Clear, armed by a first click (red check) and fired by a second.
+    function rightButtonAction() {
+        if (!historyOpen) {
+            win.openModes();
+            return;
+        }
+        if (!confirmClear) {
+            confirmClear = true;
+            clearConfirmTimer.restart();
+        } else {
+            backend.clearHistory();
+            confirmClear = false;
+            clearConfirmTimer.stop();
+        }
     }
 
     function openModes() {
@@ -380,6 +435,24 @@ ApplicationWindow {
             if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
                 return;
 
+            if (win.historyOpen) {
+                if (event.key === Qt.Key_Escape) {
+                    win.closeHistory();
+                } else if (event.key === Qt.Key_Up) {
+                    historyList.currentIndex = Math.max(0, historyList.currentIndex - 1);
+                } else if (event.key === Qt.Key_Down) {
+                    historyList.currentIndex = Math.min(historyList.count - 1, historyList.currentIndex + 1);
+                } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                           && historyList.count > 0 && historyList.currentIndex >= 0) {
+                    backend.recallAt(historyList.currentIndex);
+                    win.closeHistory();
+                } else {
+                    return;
+                }
+                event.accepted = true;
+                return;
+            }
+
             if ((event.modifiers & Qt.KeypadModifier) && event.key in numpadKeys) {
                 backend.pressKey(numpadKeys[event.key]);
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
@@ -390,8 +463,7 @@ ApplicationWindow {
             } else if (event.key === Qt.Key_Backspace) {
                 backend.pressKey("backspace");
             } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Delete) {
-                if (historyPopup.opened) historyPopup.close();
-                else if (currencyPopup.opened) currencyPopup.close();
+                if (currencyPopup.opened) currencyPopup.close();
                 else backend.pressKey("clear");
             } else if (event.text === "," || event.text === ".") {
                 backend.pressKey(".");
@@ -410,6 +482,86 @@ ApplicationWindow {
         }
 
         Item {
+            id: headerRow
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: win.scaledSize(8)
+            anchors.rightMargin: win.scaledSize(8)
+            height: win.scaledSize(40)
+
+            Item {
+                id: historyButton
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: win.scaledSize(40)
+                height: win.scaledSize(40)
+
+                Accessible.role: Accessible.Button
+                Accessible.name: win.historyOpen ? qsTr("Back") : qsTr("History")
+                Accessible.onPressAction: win.toggleHistory()
+
+                UiIcon {
+                    anchors.centerIn: parent
+                    name: win.historyOpen ? "back" : "clock"
+                    size: win.scaledSize(20)
+                    color: win.inkColor
+                    opacity: historyArea.containsMouse || historyArea.pressed ? 1.0 : 0.75
+                }
+                MouseArea {
+                    id: historyArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: win.toggleHistory()
+                }
+            }
+
+            Item {
+                id: modesButton
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: win.scaledSize(40)
+                height: win.scaledSize(40)
+
+                Accessible.role: Accessible.Button
+                Accessible.name: win.historyOpen ? qsTr("Clear") : qsTr("Modes")
+                Accessible.onPressAction: win.rightButtonAction()
+
+                UiIcon {
+                    anchors.centerIn: parent
+                    name: win.historyOpen ? (win.confirmClear ? "check" : "trash") : "grid"
+                    size: win.scaledSize(20)
+                    color: win.historyOpen && (win.confirmClear || modesArea.containsMouse || modesArea.pressed)
+                           ? "#e5484d" : win.inkColor
+                    opacity: modesArea.containsMouse || modesArea.pressed ? 1.0 : 0.75
+                }
+                MouseArea {
+                    id: modesArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: win.rightButtonAction()
+                }
+            }
+        }
+
+
+        Item {
+            id: mainView
+            anchors.top: headerRow.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            opacity: win.historyOpen ? 0 : 1
+            visible: opacity > 0.01
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 240
+                    easing.type: Easing.InOutCubic
+                }
+            }
+
+        Item {
             id: displayArea
             anchors.top: parent.top
             anchors.left: parent.left
@@ -420,69 +572,9 @@ ApplicationWindow {
             // lines so the swap arrows can never overlap the expression.
             height: win.scaledSize(backend.convert ? 196 : 168)
 
-            Item {
-                id: headerRow
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: win.scaledSize(40)
-
-                Item {
-                    id: historyButton
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: win.scaledSize(40)
-                    height: win.scaledSize(40)
-
-                    Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("History")
-                    Accessible.onPressAction: historyPopup.open()
-
-                    UiIcon {
-                        anchors.centerIn: parent
-                        name: "clock"
-                        size: win.scaledSize(20)
-                        color: win.inkColor
-                        opacity: historyArea.containsMouse || historyArea.pressed ? 1.0 : 0.75
-                    }
-                    MouseArea {
-                        id: historyArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: historyPopup.open()
-                    }
-                }
-
-                Item {
-                    id: modesButton
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: win.scaledSize(40)
-                    height: win.scaledSize(40)
-
-                    Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("Modes")
-                    Accessible.onPressAction: win.openModes()
-
-                    UiIcon {
-                        anchors.centerIn: parent
-                        name: "grid"
-                        size: win.scaledSize(20)
-                        color: win.inkColor
-                        opacity: modesArea.containsMouse || modesArea.pressed ? 1.0 : 0.75
-                    }
-                    MouseArea {
-                        id: modesArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: win.openModes()
-                    }
-                }
-            }
-
             Text {
                 id: expressionText
-                anchors.top: headerRow.bottom
+                anchors.top: parent.top
                 anchors.topMargin: win.scaledSize(6)
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -727,90 +819,106 @@ ApplicationWindow {
             }
         }
 
-        Popup {
-            id: historyPopup
-            parent: face
-            x: 0
-            y: win.scaledSize(44)
-            width: win.scaledSize(300)
-            height: win.scaledSize(260)
-            padding: win.scaledSize(8)
-            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-            onClosed: face.forceActiveFocus()
+        }
 
-            background: Rectangle {
-                color: win.pageColor
-                border.width: 1
-                border.color: win.mixColors(win.pageColor, win.inkColor, 0.16)
-                radius: win.scaledSize(10)
+        Item {
+            id: historyView
+            anchors.top: headerRow.bottom
+            anchors.bottom: parent.bottom
+            x: win.scaledSize(8) + win.historySlideX
+            width: parent.width - win.scaledSize(16)
+            clip: true
+            opacity: win.historyOpen ? 1 : 0
+            visible: opacity > 0.01
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 240
+                    easing.type: Easing.InOutCubic
+                }
             }
 
-            Column {
+            Text {
+                visible: backend.history.length === 0
+                anchors.centerIn: parent
+                text: qsTr("No history")
+                color: win.mutedColor
+                font.family: "iA Writer Mono S"
+                font.pixelSize: win.scaledSize(16)
+            }
+
+            ListView {
+                id: historyList
                 anchors.fill: parent
-                spacing: win.scaledSize(4)
+                model: backend.history
+                clip: true
+                spacing: win.scaledSize(6)
+                delegate: Item {
+                    width: ListView.view.width
+                    height: win.scaledSize(66)
+                    readonly property string exprLine: {
+                        var split = modelData.lastIndexOf(" = ");
+                        return split >= 0 ? modelData.substring(0, split) : modelData;
+                    }
+                    readonly property string resultLine: {
+                        var split = modelData.lastIndexOf(" = ");
+                        return split >= 0 ? modelData.substring(split + 3) : "";
+                    }
 
-                Item {
-                    width: parent.width
-                    height: win.scaledSize(26)
-                    UiIcon {
-                        id: historyTitleIcon
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: win.scaledSize(1)
+                        radius: win.scaledSize(10)
+                        color: rowHover.containsMouse || rowHover.pressed
+                            ? win.mixColors(win.pageColor, win.inkColor, 0.07) : "transparent"
+                        border.width: 1
+                        border.color: rowHover.containsMouse || rowHover.pressed
+                            ? win.mixColors(win.pageColor, win.inkColor, 0.28)
+                            : win.mixColors(win.pageColor, win.inkColor, 0.10)
+                    }
+                    Text {
                         anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "clock"
-                        size: win.scaledSize(14)
-                        color: win.mutedColor
-                    }
-                    Text {
-                        anchors.left: historyTitleIcon.right
-                        anchors.leftMargin: win.scaledSize(6)
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("History")
-                        color: win.inkColor
-                        font.family: "iA Writer Mono S"
-                        font.pixelSize: win.scaledSize(16)
-                    }
-                    Text {
+                        anchors.leftMargin: win.scaledSize(12)
                         anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("Clear")
-                        color: win.accentColor
+                        anchors.rightMargin: win.scaledSize(12)
+                        anchors.top: parent.top
+                        anchors.topMargin: win.scaledSize(9)
+                        text: parent.exprLine
+                        color: win.mutedColor
                         font.family: "iA Writer Mono S"
-                        font.pixelSize: win.scaledSize(14)
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: backend.clearHistory()
+                        font.pixelSize: win.scaledSize(15)
+                        elide: Text.ElideLeft
+                    }
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: win.scaledSize(12)
+                        anchors.right: parent.right
+                        anchors.rightMargin: win.scaledSize(12)
+                        anchors.top: parent.top
+                        anchors.topMargin: win.scaledSize(31)
+                        text: "= " + parent.resultLine
+                        color: rowHover.containsMouse || rowHover.pressed ? win.accentColor : win.inkColor
+                        font.family: "iA Writer Mono S"
+                        font.pixelSize: win.scaledSize(27)
+                        elide: Text.ElideLeft
+
+                        Behavior on color {
+                            ColorAnimation { duration: 150 }
                         }
                     }
-                }
-
-                ListView {
-                    width: parent.width
-                    height: parent.height - win.scaledSize(30)
-                    model: backend.history
-                    clip: true
-                    delegate: Item {
-                        width: ListView.view.width
-                        height: win.scaledSize(30)
-                        Text {
-                            anchors.fill: parent
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideLeft
-                            text: modelData
-                            color: win.inkColor
-                            font.family: "iA Writer Mono S"
-                            font.pixelSize: win.scaledSize(14)
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: {
-                                backend.recallAt(index);
-                                historyPopup.close();
-                            }
+                    MouseArea {
+                        id: rowHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: {
+                            backend.recallAt(index);
+                            win.closeHistory();
                         }
                     }
                 }
             }
         }
+
 
         Popup {
             id: currencyPopup
