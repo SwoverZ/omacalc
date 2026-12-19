@@ -13,6 +13,11 @@
 #include <algorithm>
 #include <cmath>
 
+#ifdef OMACALC_HAVE_ICU
+#include <unicode/ucurr.h>
+#include <unicode/unistr.h>
+#endif
+
 namespace {
 const char *url = "https://open.er-api.com/v6/latest/USD";
 const char *lastUpdateKey = "Currency/lastUpdate";
@@ -20,6 +25,18 @@ const char *updatedKey = "Currency/updated";
 const char *ratesKey = "Currency/rates";
 const char *primaryKey = "Currency/primary";
 const char *secondaryKey = "Currency/secondary";
+
+// Lowercase and strip accents, so searching "dolar" finds "dólar".
+QString folded(const QString &text) {
+    const QString decomposed = text.normalized(QString::NormalizationForm_D);
+    QString result;
+    result.reserve(decomposed.size());
+    for (const QChar character : decomposed) {
+        if (character.category() != QChar::Mark_NonSpacing)
+            result += character;
+    }
+    return result.toLower();
+}
 }
 
 Currency::Currency(bool autoFetch, QObject *parent) : QObject(parent) {
@@ -168,10 +185,12 @@ QStringList Currency::codes() const {
 }
 
 QStringList Currency::filterCodes(const QString &query) const {
-    const QString needle = query.trimmed().toUpper();
+    const QString needleCode = query.trimmed().toUpper();
+    const QString needleName = folded(query.trimmed());
     QStringList result;
     for (const QString &code : codes()) {
-        if (needle.isEmpty() || code.startsWith(needle))
+        if (needleCode.isEmpty() || code.startsWith(needleCode)
+            || folded(name(code)).contains(needleName))
             result << code;
     }
     return result;
@@ -255,6 +274,43 @@ QString Currency::symbol(const QString &code) const {
     };
     const QString upper = code.trimmed().toUpper();
     return symbols.value(upper, QStringLiteral("¤"));
+}
+
+void Currency::setLocale(const QLocale &locale) {
+    if (m_locale == locale)
+        return;
+    m_locale = locale;
+    m_nameCache.clear();
+    emit localeChanged();
+    emit ratesChanged();
+}
+
+QString Currency::name(const QString &code) const {
+    const QString upper = code.trimmed().toUpper();
+    if (upper.isEmpty())
+        return {};
+    const auto cached = m_nameCache.constFind(upper);
+    if (cached != m_nameCache.constEnd())
+        return cached.value();
+
+    QString result;
+#ifdef OMACALC_HAVE_ICU
+    icu::UnicodeString icuCode = icu::UnicodeString::fromUTF8(upper.toUtf8().constData());
+    const QByteArray locale = m_locale.name().toLatin1();
+    UErrorCode status = U_ZERO_ERROR;
+    int32_t length = 0;
+    const UChar *text = ucurr_getName(icuCode.getTerminatedBuffer(), locale.constData(),
+                                      UCURR_LONG_NAME, nullptr, &length, &status);
+    if (text && length > 0) {
+        result = QString::fromUtf16(reinterpret_cast<const char16_t *>(text), length);
+        // ICU falls back to the code itself for names it does not know
+        // (BTC and friends); showing "BTC BTC" helps nobody.
+        if (result == upper)
+            result.clear();
+    }
+#endif
+    m_nameCache.insert(upper, result);
+    return result;
 }
 
 void Currency::retranslate() {

@@ -2,6 +2,7 @@
 
 #include <QDate>
 #include <QHash>
+#include <QLocale>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -21,6 +22,7 @@ class Currency : public QObject {
     Q_PROPERTY(QString secondaryCode READ secondaryCode WRITE setSecondaryCode NOTIFY secondaryChanged)
     Q_PROPERTY(double rate READ rate NOTIFY ratesChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
+    Q_PROPERTY(QString localeName READ localeName NOTIFY localeChanged)
 
 public:
     // Pass false in tests: a calculator starting up must never depend on the
@@ -33,6 +35,8 @@ public:
     QString secondaryCode() const { return m_secondary; }
     double rate() const;
     bool loading() const { return m_loading; }
+    QString localeName() const { return m_locale.name(); }
+    void setLocale(const QLocale &locale);
 
     Q_INVOKABLE void setPrimaryCode(const QString &code);
     Q_INVOKABLE void setSecondaryCode(const QString &code);
@@ -41,6 +45,9 @@ public:
     Q_INVOKABLE double convert(double amount, const QString &from, const QString &to) const;
     Q_INVOKABLE QStringList filterCodes(const QString &query) const;
     Q_INVOKABLE QString symbol(const QString &code) const;
+    // Localized currency name ("US Dollar", "dólar estadounidense") for the
+    // picker; empty when ICU has no name beyond the code itself.
+    Q_INVOKABLE QString name(const QString &code) const;
     Q_INVOKABLE void retranslate();
 
     static double convertWith(double amount, double fromRate, double toRate);
@@ -52,6 +59,7 @@ signals:
     void primaryChanged();
     void secondaryChanged();
     void loadingChanged();
+    void localeChanged();
 
 private slots:
     void onFinished(QNetworkReply *reply);
@@ -63,6 +71,8 @@ private:
     void applyRates(const QHash<QString, double> &rates, const QString &updated);
 
     QHash<QString, double> m_rates;
+    QLocale m_locale = QLocale::system();
+    mutable QHash<QString, QString> m_nameCache;
     QString m_primary = QStringLiteral("MXN");
     QString m_secondary = QStringLiteral("USD");
     QString m_updated;

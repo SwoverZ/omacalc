@@ -21,6 +21,14 @@ target_link_libraries(omacalc_core PUBLIC
   Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::DBus)
 target_compile_options(omacalc_core PUBLIC -Wall -Wextra)
 
+# Localized currency names for the picker when ICU is available (it ships
+# with Qt on most distros); without it the picker shows symbol + code only.
+find_package(ICU QUIET COMPONENTS uc)
+if(ICU_FOUND)
+  target_link_libraries(omacalc_core PUBLIC ICU::uc)
+  target_compile_definitions(omacalc_core PUBLIC OMACALC_HAVE_ICU)
+endif()
+
 add_executable(omacalc src/main.cpp src/resources.qrc)
 target_link_libraries(omacalc PRIVATE omacalc_core)
 

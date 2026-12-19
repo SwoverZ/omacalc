@@ -753,9 +753,9 @@ ApplicationWindow {
             parent: face
             property int target: 1
             readonly property string selectedCode: target === 1 ? currency.primaryCode : currency.secondaryCode
-            x: Math.max(0, parent.width - win.scaledSize(232))
+            x: Math.max(0, parent.width - win.scaledSize(300))
             y: win.scaledSize(180)
-            width: win.scaledSize(232)
+            width: win.scaledSize(300)
             height: win.scaledSize(300)
             padding: win.scaledSize(8)
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -826,7 +826,10 @@ ApplicationWindow {
                     id: currencyList
                     width: parent.width
                     height: parent.height - searchBox.height - win.scaledSize(6)
-                    model: currency.filterCodes(searchField.text)
+                    model: {
+                        currency.localeName;  // re-filter when the language changes
+                        return currency.filterCodes(searchField.text);
+                    }
                     clip: true
                     delegate: Item {
                         width: ListView.view.width
@@ -855,15 +858,28 @@ ApplicationWindow {
                             minimumPixelSize: win.scaledSize(9)
                         }
                         Text {
+                            id: codeText
                             anchors.left: symbolText.right
-                            anchors.leftMargin: win.scaledSize(8)
-                            anchors.right: checkIcon.visible ? checkIcon.left : parent.right
-                            anchors.rightMargin: win.scaledSize(8)
+                            anchors.leftMargin: win.scaledSize(2)
                             anchors.verticalCenter: parent.verticalCenter
+                            width: win.scaledSize(36)
                             text: modelData
                             color: win.inkColor
                             font.family: "iA Writer Mono S"
                             font.pixelSize: win.scaledSize(15)
+                        }
+                        Text {
+                            anchors.left: codeText.right
+                            anchors.leftMargin: win.scaledSize(8)
+                            anchors.right: checkIcon.visible ? checkIcon.left : parent.right
+                            anchors.rightMargin: win.scaledSize(8)
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: text.length > 0
+                            text: currency.name(modelData)
+                            color: win.mutedColor
+                            font.family: "iA Writer Mono S"
+                            font.pixelSize: win.scaledSize(13)
+                            elide: Text.ElideRight
                         }
                         UiIcon {
                             id: checkIcon

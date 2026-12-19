@@ -35,6 +35,7 @@ int main(int argc, char *argv[]) {
 
     Backend backend(&app);
     Currency currency(true, &app);
+    currency.setLocale(Translator::formatLocale(translator.language()));
     SystemTheme systemTheme(&app);
     backend.setDarkMode(systemTheme.darkMode());
     QObject::connect(&systemTheme, &SystemTheme::darkModeChanged, &backend,
@@ -64,7 +65,10 @@ int main(int argc, char *argv[]) {
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     // The display is C++ text ("Error"), which retranslate() doesn't reach.
     QObject::connect(&translator, &Translator::changed, &backend, &Backend::calculationChanged);
-    QObject::connect(&translator, &Translator::changed, &currency, &Currency::retranslate);
+    QObject::connect(&translator, &Translator::changed, &currency,
+                     [&translator, &currency]() {
+                         currency.setLocale(Translator::formatLocale(translator.language()));
+                     });
     QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app,
                      [](const QList<QQmlError> &warnings) {
         for (const QQmlError &warning : warnings)
