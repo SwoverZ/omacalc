@@ -473,7 +473,9 @@ ApplicationWindow {
                         anchors.rightMargin: primaryCodeArea.visible ? win.scaledSize(8) : 0
                         horizontalAlignment: Text.AlignRight
                         verticalAlignment: Text.AlignTop
-                        text: backend.convert ? backend.formatValue(backend.value) : backend.display
+                        // Always show the display string so a just-typed decimal
+                        // point (and trailing zeros) stay visible in convert mode.
+                        text: backend.display
                         color: win.inkColor
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: win.scaledSize(22)
