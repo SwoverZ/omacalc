@@ -96,6 +96,17 @@ ApplicationWindow {
         }
     }
 
+    // Single driver for every convert-mode transition (amounts, codes and
+    // the swap arrows fade and move together, with no positional jumps).
+    property real convertAmount: backend.convert ? 1 : 0
+
+    Behavior on convertAmount {
+        NumberAnimation {
+            duration: 240
+            easing.type: Easing.InOutCubic
+        }
+    }
+
     // Brief dip when the conversion pair changes (picker selection or swap).
     SequentialAnimation {
         id: unitSwitchFade
@@ -686,15 +697,8 @@ ApplicationWindow {
 
                 Text {
                     id: swapButton
-                    opacity: backend.convert ? 1 : 0
+                    opacity: win.convertAmount
                     visible: opacity > 0.01
-
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 240
-                                easing.type: Easing.InOutCubic
-                            }
-                        }
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     text: "\u2191\u2193"
@@ -714,8 +718,8 @@ ApplicationWindow {
                     id: numbers
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
-                    anchors.left: swapButton.visible ? swapButton.right : parent.left
-                    anchors.leftMargin: swapButton.visible ? win.scaledSize(10) : 0
+                    anchors.left: parent.left
+                    anchors.leftMargin: (swapButton.width + win.scaledSize(10)) * win.convertAmount
                     anchors.right: parent.right
 
                     Text {
@@ -733,27 +737,13 @@ ApplicationWindow {
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: win.scaledSize(22)
                         font.family: "iA Writer Mono S"
-                        font.pixelSize: win.scaledSize(backend.convert ? 52 : 76)
-
-                        Behavior on font.pixelSize {
-                            NumberAnimation {
-                                duration: 200
-                                easing.type: Easing.InOutCubic
-                            }
-                        }
+                        font.pixelSize: win.scaledSize(Math.round(76 - 24 * win.convertAmount))
                     }
 
                     Item {
                         id: primaryCodeArea
-                        opacity: backend.convert ? 1 : 0
+                        opacity: win.convertAmount
                         visible: opacity > 0.01
-
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 240
-                                easing.type: Easing.InOutCubic
-                            }
-                        }
                         anchors.right: parent.right
                         anchors.bottom: primaryAmount.bottom
                         anchors.bottomMargin: win.scaledSize(8)
@@ -787,15 +777,8 @@ ApplicationWindow {
 
                     Text {
                         id: secondaryAmount
-                        opacity: backend.convert ? 1 : 0
+                        opacity: win.convertAmount
                         visible: opacity > 0.01
-
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 240
-                                easing.type: Easing.InOutCubic
-                            }
-                        }
                         anchors.left: parent.left
                         anchors.right: secondaryCodeArea.left
                         anchors.rightMargin: win.scaledSize(8)
@@ -814,15 +797,8 @@ ApplicationWindow {
 
                     Item {
                         id: secondaryCodeArea
-                        opacity: backend.convert ? 1 : 0
+                        opacity: win.convertAmount
                         visible: opacity > 0.01
-
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 240
-                                easing.type: Easing.InOutCubic
-                            }
-                        }
                         anchors.right: parent.right
                         anchors.bottom: secondaryAmount.bottom
                         anchors.bottomMargin: win.scaledSize(4)
