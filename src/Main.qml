@@ -855,7 +855,7 @@ ApplicationWindow {
                 spacing: win.scaledSize(6)
                 delegate: Item {
                     width: ListView.view.width
-                    height: win.scaledSize(66)
+                    height: win.scaledSize(72)
                     readonly property string exprLine: {
                         var split = modelData.lastIndexOf(" = ");
                         return split >= 0 ? modelData.substring(0, split) : modelData;
@@ -882,7 +882,7 @@ ApplicationWindow {
                         anchors.right: parent.right
                         anchors.rightMargin: win.scaledSize(12)
                         anchors.top: parent.top
-                        anchors.topMargin: win.scaledSize(9)
+                        anchors.topMargin: win.scaledSize(12)
                         text: parent.exprLine
                         color: win.mutedColor
                         font.family: "iA Writer Mono S"
@@ -895,7 +895,7 @@ ApplicationWindow {
                         anchors.right: parent.right
                         anchors.rightMargin: win.scaledSize(12)
                         anchors.top: parent.top
-                        anchors.topMargin: win.scaledSize(31)
+                        anchors.topMargin: win.scaledSize(34)
                         text: "= " + parent.resultLine
                         color: rowHover.containsMouse || rowHover.pressed ? win.accentColor : win.inkColor
                         font.family: "iA Writer Mono S"
