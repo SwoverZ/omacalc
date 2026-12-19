@@ -726,8 +726,8 @@ ApplicationWindow {
                         id: primaryAmount
                         anchors.top: parent.top
                         anchors.left: parent.left
-                        anchors.right: primaryCodeArea.visible ? primaryCodeArea.left : parent.right
-                        anchors.rightMargin: primaryCodeArea.visible ? win.scaledSize(8) : 0
+                        anchors.right: parent.right
+                        anchors.rightMargin: (primaryCodeArea.width + win.scaledSize(8)) * win.convertAmount
                         horizontalAlignment: Text.AlignRight
                         verticalAlignment: Text.AlignTop
                         // Always show the display string so a just-typed decimal
