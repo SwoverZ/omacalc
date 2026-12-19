@@ -84,15 +84,32 @@ ApplicationWindow {
     property bool historyOpen: false
     property bool confirmClear: false
     property real historySlideX: 48
-    // Press-outside closes a popup before the button's click lands; these
-    // timestamps stop that same click from immediately reopening it.
-    property real modesClosedAt: 0
-    property real currencyClosedAt: 0
 
     Behavior on historySlideX {
         NumberAnimation {
             duration: 240
             easing.type: Easing.InOutCubic
+        }
+    }
+
+    // History clear animation: the list fades/slides out, then entries go.
+    property bool clearingHistory: false
+    property real historyClearX: 0
+
+    Behavior on historyClearX {
+        NumberAnimation {
+            duration: 240
+            easing.type: Easing.InOutCubic
+        }
+    }
+
+    Timer {
+        id: clearAnimTimer
+        interval: 300
+        onTriggered: {
+            backend.clearHistory();
+            win.clearingHistory = false;
+            win.historyClearX = 0;
         }
     }
 
@@ -163,7 +180,9 @@ ApplicationWindow {
             confirmClear = true;
             clearConfirmTimer.restart();
         } else {
-            backend.clearHistory();
+            clearingHistory = true;
+            historyClearX = -win.scaledSize(14);
+            clearAnimTimer.restart();
             confirmClear = false;
             clearConfirmTimer.stop();
         }
@@ -174,9 +193,6 @@ ApplicationWindow {
             modesPopup.close();
             return;
         }
-        // CloseOnPressOutside already closed it on this press; do not reopen.
-        if (Date.now() - modesClosedAt < 300)
-            return;
         var pos = modesButton.mapToItem(face, 0, modesButton.height);
         modesPopup.x = Math.min(Math.max(0, pos.x + modesButton.width - modesPopup.width),
                                 face.width - modesPopup.width);
@@ -246,9 +262,6 @@ ApplicationWindow {
             currencyPopup.close();
             return;
         }
-        if (!currencyPopup.opened && currencyPopup.target === target
-            && Date.now() - currencyClosedAt < 300)
-            return;
         var anchor = target === 1 ? primaryCodeArea : secondaryCodeArea;
         var pos = anchor.mapToItem(face, 0, anchor.height);
         currencyPopup.target = target;
@@ -311,11 +324,8 @@ ApplicationWindow {
         width: win.scaledSize(210)
         height: win.scaledSize(162)
         padding: win.scaledSize(6)
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        onClosed: {
-            win.modesClosedAt = Date.now();
-            face.forceActiveFocus();
-        }
+        closePolicy: Popup.CloseOnEscape
+        onClosed: face.forceActiveFocus()
 
         background: Rectangle {
             radius: win.scaledSize(12)
@@ -340,7 +350,7 @@ ApplicationWindow {
                     anchors.left: parent.left
                     anchors.leftMargin: win.scaledSize(6)
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "grid"
+                    name: "calc"
                     size: win.scaledSize(15)
                     color: win.inkColor
                 }
@@ -636,9 +646,6 @@ ApplicationWindow {
                     id: modesArea
                     anchors.fill: parent
                     hoverEnabled: true
-                    // Not clickable while its dropdown is open: the press
-                    // then only dismisses the popup instead of reopening it.
-                    enabled: !modesPopup.opened
                     onClicked: win.rightButtonAction()
                 }
             }
@@ -770,7 +777,6 @@ ApplicationWindow {
                         }
                         MouseArea {
                             anchors.fill: parent
-                            enabled: !currencyPopup.opened
                             onClicked: win.openCurrency(1)
                         }
                     }
@@ -825,7 +831,6 @@ ApplicationWindow {
                         }
                         MouseArea {
                             anchors.fill: parent
-                            enabled: !currencyPopup.opened
                             onClicked: win.openCurrency(2)
                         }
                     }
@@ -948,8 +953,13 @@ ApplicationWindow {
 
             Text {
                 visible: backend.history.length === 0
+                opacity: backend.history.length === 0 ? 1 : 0
                 anchors.centerIn: parent
                 text: qsTr("No history")
+
+                Behavior on opacity {
+                    NumberAnimation { duration: 200 }
+                }
                 color: win.mutedColor
                 font.family: "iA Writer Mono S"
                 font.pixelSize: win.scaledSize(16)
@@ -958,6 +968,14 @@ ApplicationWindow {
             ListView {
                 id: historyList
                 anchors.fill: parent
+                opacity: win.clearingHistory ? 0 : 1
+                transform: Translate { x: win.historyClearX }
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 240
+                        easing.type: Easing.InOutCubic
+                    }
+                }
                 model: backend.history
                 clip: true
                 spacing: win.scaledSize(6)
@@ -1028,6 +1046,20 @@ ApplicationWindow {
         }
 
 
+        // Outside-click dismissal for the popups above: while one is open
+        // these cover the face (below the popup itself), so any press on the
+        // button that opened it - or anywhere else - only closes it.
+        MouseArea {
+            anchors.fill: parent
+            enabled: modesPopup.opened
+            onClicked: modesPopup.close()
+        }
+        MouseArea {
+            anchors.fill: parent
+            enabled: currencyPopup.opened
+            onClicked: currencyPopup.close()
+        }
+
         Popup {
             id: currencyPopup
             parent: face
@@ -1039,11 +1071,8 @@ ApplicationWindow {
             width: win.scaledSize(300)
             height: win.scaledSize(300)
             padding: win.scaledSize(8)
-            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-            onClosed: {
-                win.currencyClosedAt = Date.now();
-                face.forceActiveFocus();
-            }
+            closePolicy: Popup.CloseOnEscape
+            onClosed: face.forceActiveFocus()
 
             background: Rectangle {
                 color: win.pageColor
