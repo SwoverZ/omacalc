@@ -167,4 +167,75 @@ Item {
             function onHeightChanged() { requestPaint(); }
         }
     }
+
+    Canvas {
+        visible: root.name === "calc"
+        anchors.fill: parent
+        onPaint: {
+            var context = getContext("2d");
+            context.reset();
+            context.strokeStyle = String(root.color);
+            context.fillStyle = String(root.color);
+            context.lineWidth = Math.max(1.2, root.size * 0.08);
+            context.strokeRect(root.size * 0.24, root.size * 0.1, root.size * 0.52, root.size * 0.8);
+            context.fillRect(root.size * 0.33, root.size * 0.2, root.size * 0.34, root.size * 0.13);
+            for (var row = 0; row < 3; row++) {
+                for (var col = 0; col < 3; col++) {
+                    var dot = Math.max(1.6, root.size * 0.07);
+                    context.fillRect(root.size * (0.34 + col * 0.14) - dot / 2,
+                                     root.size * (0.48 + row * 0.15) - dot / 2, dot, dot);
+                }
+            }
+        }
+        Connections {
+            target: root
+            function onColorChanged() { requestPaint(); }
+            function onWidthChanged() { requestPaint(); }
+            function onHeightChanged() { requestPaint(); }
+        }
+    }
+
+    Canvas {
+        visible: root.name === "sound" || root.name === "mute"
+        anchors.fill: parent
+        onPaint: {
+            var context = getContext("2d");
+            context.reset();
+            context.fillStyle = String(root.color);
+            context.strokeStyle = String(root.color);
+            context.lineCap = "round";
+            context.lineJoin = "round";
+            context.beginPath();
+            context.moveTo(root.size * 0.16, root.size * 0.38);
+            context.lineTo(root.size * 0.34, root.size * 0.38);
+            context.lineTo(root.size * 0.58, root.size * 0.2);
+            context.lineTo(root.size * 0.58, root.size * 0.8);
+            context.lineTo(root.size * 0.34, root.size * 0.62);
+            context.lineTo(root.size * 0.16, root.size * 0.62);
+            context.closePath();
+            context.fill();
+            context.lineWidth = Math.max(1.2, root.size * 0.09);
+            if (root.name === "sound") {
+                context.beginPath();
+                context.arc(root.size * 0.6, root.size * 0.5, root.size * 0.17, -0.9, 0.9);
+                context.stroke();
+                context.beginPath();
+                context.arc(root.size * 0.6, root.size * 0.5, root.size * 0.29, -0.9, 0.9);
+                context.stroke();
+            } else {
+                context.beginPath();
+                context.moveTo(root.size * 0.68, root.size * 0.36);
+                context.lineTo(root.size * 0.88, root.size * 0.64);
+                context.moveTo(root.size * 0.68, root.size * 0.64);
+                context.lineTo(root.size * 0.88, root.size * 0.36);
+                context.stroke();
+            }
+        }
+        Connections {
+            target: root
+            function onColorChanged() { requestPaint(); }
+            function onWidthChanged() { requestPaint(); }
+            function onHeightChanged() { requestPaint(); }
+        }
+    }
 }

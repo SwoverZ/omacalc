@@ -150,5 +150,7 @@
   "Short ton": "Tonelada corta",
   "Long ton": "Tonelada larga",
   "Back": "Volver",
-  "No history": "Sin historial"
+  "No history": "Sin historial",
+  "Mute": "Silenciar",
+  "Activate sound": "Activar sonido"
 }

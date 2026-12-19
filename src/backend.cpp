@@ -14,6 +14,10 @@
 #include <QSettings>
 #include <QTextStream>
 #include <QVariantMap>
+#ifdef OMACALC_HAVE_SOUND
+#include <QSoundEffect>
+#include <QUrl>
+#endif
 #include <QWindow>
 #include <cmath>
 
@@ -196,6 +200,7 @@ Backend::Backend(QObject *parent) : QObject(parent) {
     // a normal window, so the next launch filled the screen. Drop both keys.
     discardSavedWindowGeometry();
     m_convert = QSettings().value(QStringLiteral("convert"), false).toBool();
+    m_soundMuted = QSettings().value(QStringLiteral("soundMuted"), false).toBool();
     loadHistory();
     loadOmarchyTheme();
     watchOmarchyTheme();
@@ -1057,6 +1062,30 @@ void Backend::resizeWindow(int width, int height) {
                                 {QStringLiteral("dispatch"), dispatcher});
         break;
     }
+}
+
+void Backend::setSoundMuted(bool muted) {
+    if (m_soundMuted == muted)
+        return;
+    m_soundMuted = muted;
+    QSettings().setValue(QStringLiteral("soundMuted"), muted);
+    emit soundMutedChanged();
+}
+
+// A short synthesized click for keypad presses. Retriggering stop()+play()
+// keeps rapid consecutive taps audible instead of dropping them.
+void Backend::playTap() {
+    if (m_soundMuted)
+        return;
+#ifdef OMACALC_HAVE_SOUND
+    if (!m_tap) {
+        m_tap = new QSoundEffect(this);
+        m_tap->setSource(QUrl(QStringLiteral("qrc:/tap.wav")));
+        m_tap->setVolume(0.55);
+    }
+    m_tap->stop();
+    m_tap->play();
+#endif
 }
 
 void Backend::discardSavedWindowGeometry() {

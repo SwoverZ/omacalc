@@ -6,6 +6,8 @@
 #include <QStringList>
 #include <QVariantMap>
 
+class QSoundEffect;
+
 struct HistoryEntry {
     QString expression;
     QString result;
@@ -27,6 +29,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool degrees READ degrees WRITE setDegrees NOTIFY degreesChanged)
     Q_PROPERTY(bool convert READ convert WRITE setConvert NOTIFY convertChanged)
     Q_PROPERTY(QStringList history READ history NOTIFY historyChanged)
+    Q_PROPERTY(bool soundMuted READ soundMuted WRITE setSoundMuted NOTIFY soundMutedChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -50,6 +53,9 @@ public:
     bool convert() const { return m_convert; }
     void setConvert(bool convert);
     QStringList history() const;
+    bool soundMuted() const { return m_soundMuted; }
+    void setSoundMuted(bool muted);
+    Q_INVOKABLE void playTap();
 
     static double evaluateTokens(const QStringList &tokens, bool *ok);
     static QString formatNumber(double value);
@@ -81,6 +87,7 @@ signals:
     void degreesChanged();
     void convertChanged();
     void historyChanged();
+    void soundMutedChanged();
 
 private:
     void pressDigit(const QString &digit);
@@ -127,6 +134,8 @@ private:
     bool m_scientific = false;
     bool m_degrees = true;
     bool m_convert = false;
+    bool m_soundMuted = false;
+    QSoundEffect *m_tap = nullptr;
 
     bool m_darkMode = true;
     qreal m_textScale = 1.0;

@@ -84,12 +84,36 @@ ApplicationWindow {
     property bool historyOpen: false
     property bool confirmClear: false
     property real historySlideX: 48
+    // Press-outside closes a popup before the button's click lands; these
+    // timestamps stop that same click from immediately reopening it.
+    property real modesClosedAt: 0
+    property real currencyClosedAt: 0
 
     Behavior on historySlideX {
         NumberAnimation {
             duration: 240
             easing.type: Easing.InOutCubic
         }
+    }
+
+    // Brief dip when the conversion pair changes (picker selection or swap).
+    SequentialAnimation {
+        id: unitSwitchFade
+        running: false
+        ParallelAnimation {
+            NumberAnimation { target: primaryCodeText; property: "opacity"; to: 0.25; duration: 90 }
+            NumberAnimation { target: secondaryCodeText; property: "opacity"; to: 0.25; duration: 90 }
+            NumberAnimation { target: secondaryAmount; property: "opacity"; to: 0.25; duration: 90 }
+        }
+        ParallelAnimation {
+            NumberAnimation { target: primaryCodeText; property: "opacity"; to: 1; duration: 160 }
+            NumberAnimation { target: secondaryCodeText; property: "opacity"; to: 1; duration: 160 }
+            NumberAnimation { target: secondaryAmount; property: "opacity"; to: 1; duration: 160 }
+        }
+    }
+
+    function pulseUnits() {
+        unitSwitchFade.restart();
     }
 
     Timer {
@@ -135,6 +159,13 @@ ApplicationWindow {
     }
 
     function openModes() {
+        if (modesPopup.opened) {
+            modesPopup.close();
+            return;
+        }
+        // CloseOnPressOutside already closed it on this press; do not reopen.
+        if (Date.now() - modesClosedAt < 300)
+            return;
         var pos = modesButton.mapToItem(face, 0, modesButton.height);
         modesPopup.x = Math.min(Math.max(0, pos.x + modesButton.width - modesPopup.width),
                                 face.width - modesPopup.width);
@@ -200,6 +231,13 @@ ApplicationWindow {
     }
 
     function openCurrency(target) {
+        if (currencyPopup.opened && currencyPopup.target === target) {
+            currencyPopup.close();
+            return;
+        }
+        if (!currencyPopup.opened && currencyPopup.target === target
+            && Date.now() - currencyClosedAt < 300)
+            return;
         var anchor = target === 1 ? primaryCodeArea : secondaryCodeArea;
         var pos = anchor.mapToItem(face, 0, anchor.height);
         currencyPopup.target = target;
@@ -230,6 +268,7 @@ ApplicationWindow {
             units.swap();
             backend.setValue(convertedUnit);
         }
+        pulseUnits();
         face.forceActiveFocus();
     }
 
@@ -259,10 +298,13 @@ ApplicationWindow {
         id: modesPopup
         parent: face
         width: win.scaledSize(210)
-        height: win.scaledSize(124)
+        height: win.scaledSize(162)
         padding: win.scaledSize(6)
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        onClosed: face.forceActiveFocus()
+        onClosed: {
+            win.modesClosedAt = Date.now();
+            face.forceActiveFocus();
+        }
 
         background: Rectangle {
             radius: win.scaledSize(12)
@@ -415,6 +457,49 @@ ApplicationWindow {
                     }
                 }
             }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: win.mixColors(win.pageColor, win.inkColor, 0.14)
+            }
+
+            Item {
+                width: parent.width
+                height: win.scaledSize(34)
+                Rectangle {
+                    anchors.fill: parent
+                    radius: win.scaledSize(8)
+                    color: soundArea.containsMouse ? win.mixColors(win.pageColor, win.inkColor, 0.08) : "transparent"
+                }
+                UiIcon {
+                    anchors.left: parent.left
+                    anchors.leftMargin: win.scaledSize(6)
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: backend.soundMuted ? "mute" : "sound"
+                    size: win.scaledSize(16)
+                    color: win.inkColor
+                }
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: win.scaledSize(30)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr(backend.soundMuted ? "Activate sound" : "Mute")
+                    color: win.inkColor
+                    font.family: "iA Writer Mono S"
+                    font.pixelSize: win.scaledSize(15)
+                }
+                MouseArea {
+                    id: soundArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: {
+                        backend.soundMuted = !backend.soundMuted;
+                        if (!backend.soundMuted) backend.playTap();
+                        modesPopup.close();
+                    }
+                }
+            }
         }
     }
 
@@ -478,6 +563,7 @@ ApplicationWindow {
             } else {
                 return;
             }
+            backend.playTap();
             event.accepted = true;
         }
 
@@ -529,7 +615,7 @@ ApplicationWindow {
 
                 UiIcon {
                     anchors.centerIn: parent
-                    name: win.historyOpen ? (win.confirmClear ? "check" : "trash") : "grid"
+                    name: win.historyOpen ? (win.confirmClear ? "check" : "trash") : "calc"
                     size: win.scaledSize(20)
                     color: win.historyOpen && (win.confirmClear || modesArea.containsMouse || modesArea.pressed)
                            ? "#e5484d" : win.inkColor
@@ -588,14 +674,29 @@ ApplicationWindow {
             Item {
                 id: amountArea
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: win.scaledSize(backend.convert ? 20 : 12)
+                anchors.bottomMargin: win.scaledSize(16)
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: win.scaledSize(backend.convert ? 100 : 80)
 
+                Behavior on height {
+                    NumberAnimation {
+                        duration: 200
+                        easing.type: Easing.InOutCubic
+                    }
+                }
+
                 Text {
                     id: swapButton
-                    visible: backend.convert
+                    opacity: backend.convert ? 1 : 0
+                    visible: opacity > 0.01
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 240
+                                easing.type: Easing.InOutCubic
+                            }
+                        }
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     text: "\u2191\u2193"
@@ -639,7 +740,15 @@ ApplicationWindow {
 
                     Item {
                         id: primaryCodeArea
-                        visible: backend.convert
+                        opacity: backend.convert ? 1 : 0
+                        visible: opacity > 0.01
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 240
+                                easing.type: Easing.InOutCubic
+                            }
+                        }
                         anchors.right: parent.right
                         anchors.bottom: primaryAmount.bottom
                         anchors.bottomMargin: win.scaledSize(8)
@@ -672,7 +781,15 @@ ApplicationWindow {
 
                     Text {
                         id: secondaryAmount
-                        visible: backend.convert
+                        opacity: backend.convert ? 1 : 0
+                        visible: opacity > 0.01
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 240
+                                easing.type: Easing.InOutCubic
+                            }
+                        }
                         anchors.left: parent.left
                         anchors.right: secondaryCodeArea.left
                         anchors.rightMargin: win.scaledSize(8)
@@ -691,7 +808,15 @@ ApplicationWindow {
 
                     Item {
                         id: secondaryCodeArea
-                        visible: backend.convert
+                        opacity: backend.convert ? 1 : 0
+                        visible: opacity > 0.01
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 240
+                                easing.type: Easing.InOutCubic
+                            }
+                        }
                         anchors.right: parent.right
                         anchors.bottom: secondaryAmount.bottom
                         anchors.bottomMargin: win.scaledSize(4)
@@ -785,7 +910,7 @@ ApplicationWindow {
                         pageColor: win.pageColor
                         inkColor: win.inkColor
                         accentColor: win.accentColor
-                        onActivated: backend.pressKey(keyValue)
+                        onActivated: { backend.playTap(); backend.pressKey(keyValue); }
                     }
                 }
             }
@@ -813,7 +938,7 @@ ApplicationWindow {
                         pageColor: win.pageColor
                         inkColor: win.inkColor
                         accentColor: win.accentColor
-                        onActivated: backend.pressKey(keyValue)
+                        onActivated: { backend.playTap(); backend.pressKey(keyValue); }
                     }
                 }
             }
@@ -932,7 +1057,10 @@ ApplicationWindow {
             height: win.scaledSize(300)
             padding: win.scaledSize(8)
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-            onClosed: face.forceActiveFocus()
+            onClosed: {
+                win.currencyClosedAt = Date.now();
+                face.forceActiveFocus();
+            }
 
             background: Rectangle {
                 color: win.pageColor
@@ -1147,6 +1275,7 @@ ApplicationWindow {
                                     if (currencyPopup.target === 1) units.selectPrimary(modelData.unit);
                                     else units.selectSecondary(modelData.unit);
                                 }
+                                pulseUnits();
                                 currencyPopup.close();
                             }
                         }

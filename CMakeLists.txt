@@ -23,6 +23,12 @@ target_compile_options(omacalc_core PUBLIC -Wall -Wextra)
 
 # Localized currency names for the picker when ICU is available (it ships
 # with Qt on most distros); without it the picker shows symbol + code only.
+find_package(Qt6 QUIET COMPONENTS Multimedia)
+if(Qt6Multimedia_FOUND)
+  target_link_libraries(omacalc_core PUBLIC Qt6::Multimedia)
+  target_compile_definitions(omacalc_core PUBLIC OMACALC_HAVE_SOUND)
+endif()
+
 find_package(ICU QUIET COMPONENTS uc)
 if(ICU_FOUND)
   target_link_libraries(omacalc_core PUBLIC ICU::uc)
