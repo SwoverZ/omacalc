@@ -848,7 +848,7 @@ ApplicationWindow {
                             anchors.left: parent.left
                             anchors.leftMargin: win.scaledSize(8)
                             anchors.verticalCenter: parent.verticalCenter
-                            width: win.scaledSize(26)
+                            width: win.scaledSize(34)
                             horizontalAlignment: Text.AlignHCenter
                             text: currency.symbol(modelData)
                             color: win.mutedColor
