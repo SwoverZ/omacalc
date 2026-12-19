@@ -625,6 +625,9 @@ ApplicationWindow {
                     id: modesArea
                     anchors.fill: parent
                     hoverEnabled: true
+                    // Not clickable while its dropdown is open: the press
+                    // then only dismisses the popup instead of reopening it.
+                    enabled: !modesPopup.opened
                     onClicked: win.rightButtonAction()
                 }
             }
@@ -654,9 +657,11 @@ ApplicationWindow {
             anchors.right: parent.right
             anchors.leftMargin: win.scaledSize(8)
             anchors.rightMargin: win.scaledSize(8)
-            // Reserve room for the header, expression and both currency
-            // lines so the swap arrows can never overlap the expression.
-            height: win.scaledSize(backend.convert ? 196 : 168)
+            // Fixed height in both convert states: the keypad below keeps
+            // its size when Convert toggles. Clip so fading amounts never
+            // paint over the divider or the keypad during the transition.
+            height: win.scaledSize(196)
+            clip: true
 
             Text {
                 id: expressionText
@@ -677,14 +682,7 @@ ApplicationWindow {
                 anchors.bottomMargin: win.scaledSize(16)
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: win.scaledSize(backend.convert ? 100 : 80)
-
-                Behavior on height {
-                    NumberAnimation {
-                        duration: 200
-                        easing.type: Easing.InOutCubic
-                    }
-                }
+                height: win.scaledSize(100)
 
                 Text {
                     id: swapButton
@@ -736,6 +734,13 @@ ApplicationWindow {
                         minimumPixelSize: win.scaledSize(22)
                         font.family: "iA Writer Mono S"
                         font.pixelSize: win.scaledSize(backend.convert ? 52 : 76)
+
+                        Behavior on font.pixelSize {
+                            NumberAnimation {
+                                duration: 200
+                                easing.type: Easing.InOutCubic
+                            }
+                        }
                     }
 
                     Item {
@@ -775,6 +780,7 @@ ApplicationWindow {
                         }
                         MouseArea {
                             anchors.fill: parent
+                            enabled: !currencyPopup.opened
                             onClicked: win.openCurrency(1)
                         }
                     }
@@ -843,6 +849,7 @@ ApplicationWindow {
                         }
                         MouseArea {
                             anchors.fill: parent
+                            enabled: !currencyPopup.opened
                             onClicked: win.openCurrency(2)
                         }
                     }

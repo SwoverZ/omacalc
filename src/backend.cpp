@@ -1081,7 +1081,7 @@ void Backend::playTap() {
     if (!m_tap) {
         m_tap = new QSoundEffect(this);
         m_tap->setSource(QUrl(QStringLiteral("qrc:/tap.wav")));
-        m_tap->setVolume(0.55);
+        m_tap->setVolume(0.32);
     }
     m_tap->stop();
     m_tap->play();
