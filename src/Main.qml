@@ -27,9 +27,21 @@ ApplicationWindow {
     }
 
     readonly property bool darkMode: backend.darkMode
-    readonly property color pageColor: backend.themeBackground
-    readonly property color inkColor: backend.themeForeground
-    readonly property color accentColor: backend.themeAccent
+    // Omarchy theme colors, cross-faded over half a second when the theme
+    // changes instead of snapping; everything derived from these follows.
+    property color pageColor: backend.themeBackground
+    property color inkColor: backend.themeForeground
+    property color accentColor: backend.themeAccent
+
+    Behavior on pageColor {
+        ColorAnimation { duration: 500; easing.type: Easing.InOutCubic }
+    }
+    Behavior on inkColor {
+        ColorAnimation { duration: 500; easing.type: Easing.InOutCubic }
+    }
+    Behavior on accentColor {
+        ColorAnimation { duration: 500; easing.type: Easing.InOutCubic }
+    }
     // Sizes are expressed at a 400 × 568 design size; scientific mode grows
     // the window downwards instead of widening the keypad, so the interface
     // keeps the same proportions on a narrow Hyprland window.
@@ -297,7 +309,7 @@ ApplicationWindow {
     }
 
     Material.theme: darkMode ? Material.Dark : Material.Light
-    Material.accent: backend.themeAccent
+    Material.accent: accentColor
     color: pageColor
 
     Shortcut {
