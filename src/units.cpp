@@ -301,9 +301,11 @@ void Units::selectPrimary(const QString &unitId) {
         return;
     m_mode = category;
     m_primary = unitId;
-    // Picking the primary always pulls its next equivalent into the
-    // secondary slot; the secondary slot can still be re-picked freely.
-    m_secondary = neighbour(category, unitId, 1);
+    // Keep the secondary unit whenever it is already an equivalent of the
+    // new primary; only pull in the next equivalent when it is not (another
+    // category, or the very unit just picked).
+    if (categoryOf(m_secondary) != category || m_secondary == m_primary)
+        m_secondary = neighbour(category, unitId, 1);
     save();
     emit modeChanged();
     emit primaryUnitChanged();
