@@ -87,6 +87,63 @@ ApplicationWindow {
         modesPopup.open();
     }
 
+    function categoryTitle(category) {
+        switch (category) {
+        case "angle": return qsTr("Angle");
+        case "area": return qsTr("Area");
+        case "data": return qsTr("Data");
+        case "energy": return qsTr("Energy");
+        case "force": return qsTr("Force");
+        case "volume": return qsTr("Volume");
+        case "length": return qsTr("Length");
+        case "power": return qsTr("Power");
+        case "pressure": return qsTr("Pressure");
+        case "speed": return qsTr("Speed");
+        case "temperature": return qsTr("Temperature");
+        case "time": return qsTr("Time");
+        case "weight": return qsTr("Weight");
+        default: return category;
+        }
+    }
+
+    // Flat picker model: a header row per non-empty section, then its items.
+    // Currencies first, then every unit category in Units::categoryIds order.
+    function pickerModel() {
+        var items = [];
+        var query = searchField.text;
+        var codes = currency.filterCodes(query);
+        if (codes.length > 0) {
+            items.push({ type: "header", title: qsTr("Currency") });
+            for (var i = 0; i < codes.length; i++)
+                items.push({ type: "currency", code: codes[i] });
+        }
+        var categories = units.categoryIds();
+        for (var c = 0; c < categories.length; c++) {
+            var found = units.filterUnits(categories[c], query);
+            if (found.length === 0)
+                continue;
+            items.push({ type: "header", title: categoryTitle(categories[c]) });
+            for (var u = 0; u < found.length; u++)
+                items.push({ type: "unit", category: categories[c], unit: found[u] });
+        }
+        return items;
+    }
+
+    function findPickerIndex() {
+        var items = pickerModel();
+        var asCurrency = units.mode === "currency";
+        var wantedCode = currencyPopup.target === 1 ? currency.primaryCode : currency.secondaryCode;
+        var wantedUnit = currencyPopup.target === 1 ? units.primaryUnit : units.secondaryUnit;
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i];
+            if (asCurrency && item.type === "currency" && item.code === wantedCode)
+                return i;
+            if (!asCurrency && item.type === "unit" && item.unit === wantedUnit)
+                return i;
+        }
+        return -1;
+    }
+
     function openCurrency(target) {
         var anchor = target === 1 ? primaryCodeArea : secondaryCodeArea;
         var pos = anchor.mapToItem(face, 0, anchor.height);
@@ -101,9 +158,7 @@ ApplicationWindow {
         currencyPopup.open();
         searchField.forceActiveFocus();
         Qt.callLater(function() {
-            var codes = currency.filterCodes("");
-            var current = currencyPopup.target === 1 ? currency.primaryCode : currency.secondaryCode;
-            var index = codes.indexOf(current);
+            var index = win.findPickerIndex();
             if (index >= 0) currencyList.positionViewAtIndex(index, ListView.Contain);
         });
     }
@@ -111,9 +166,16 @@ ApplicationWindow {
     // The swap keeps the number on screen and carries the converted amount
     // into the primary slot: 1965.47 MXN / 100 USD -> 100 MXN / 5.09 USD.
     function swapCurrencies() {
-        var converted = currency.convert(backend.value, currency.primaryCode, currency.secondaryCode);
-        currency.swap();
-        backend.setValue(converted);
+        if (units.mode === "currency") {
+            var converted = currency.convert(backend.value, currency.primaryCode, currency.secondaryCode);
+            currency.swap();
+            backend.setValue(converted);
+        } else {
+            var convertedUnit = units.convert(backend.value, units.primaryUnit, units.secondaryUnit);
+            units.swap();
+            backend.setValue(convertedUnit);
+        }
+        face.forceActiveFocus();
     }
 
     Material.theme: darkMode ? Material.Dark : Material.Light
@@ -496,7 +558,7 @@ ApplicationWindow {
                             id: primaryCodeText
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            text: currency.primaryCode
+                            text: units.mode === "currency" ? currency.primaryCode : units.unitSymbol(units.primaryUnit)
                             color: win.inkColor
                             font.family: "iA Writer Mono S"
                             font.pixelSize: win.scaledSize(21)
@@ -525,7 +587,9 @@ ApplicationWindow {
                         anchors.top: primaryAmount.bottom
                         anchors.topMargin: win.scaledSize(6)
                         horizontalAlignment: Text.AlignRight
-                        text: backend.formatConverted(currency.convert(backend.value, currency.primaryCode, currency.secondaryCode))
+                        text: units.mode === "currency"
+                              ? backend.formatConverted(currency.convert(backend.value, currency.primaryCode, currency.secondaryCode))
+                              : backend.formatValue(units.convert(backend.value, units.primaryUnit, units.secondaryUnit))
                         color: win.mutedColor
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: win.scaledSize(16)
@@ -546,7 +610,7 @@ ApplicationWindow {
                             id: secondaryCodeText
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            text: currency.secondaryCode
+                            text: units.mode === "currency" ? currency.secondaryCode : units.unitSymbol(units.secondaryUnit)
                             color: win.mutedColor
                             font.family: "iA Writer Mono S"
                             font.pixelSize: win.scaledSize(17)
@@ -753,6 +817,7 @@ ApplicationWindow {
             parent: face
             property int target: 1
             readonly property string selectedCode: target === 1 ? currency.primaryCode : currency.secondaryCode
+            readonly property string selectedUnit: target === 1 ? units.primaryUnit : units.secondaryUnit
             x: Math.max(0, parent.width - win.scaledSize(300))
             y: win.scaledSize(180)
             width: win.scaledSize(300)
@@ -828,14 +893,17 @@ ApplicationWindow {
                     height: parent.height - searchBox.height - win.scaledSize(6)
                     model: {
                         currency.localeName;  // re-filter when the language changes
-                        return currency.filterCodes(searchField.text);
+                        return win.pickerModel();
                     }
                     clip: true
                     delegate: Item {
                         width: ListView.view.width
-                        height: win.scaledSize(34)
+                        readonly property bool isHeader: modelData.type === "header"
+                        readonly property bool isCurrency: modelData.type === "currency"
+                        height: win.scaledSize(isHeader ? 32 : 34)
 
                         Rectangle {
+                            visible: !parent.isHeader
                             anchors.fill: parent
                             anchors.margins: win.scaledSize(1)
                             radius: win.scaledSize(8)
@@ -843,47 +911,113 @@ ApplicationWindow {
                                 ? win.mixColors(win.pageColor, win.inkColor, 0.08)
                                 : "transparent"
                         }
+
+                        // Section header: accented title over a rule, so each
+                        // block reads as a unit list with a clear start/end.
                         Text {
-                            id: symbolText
+                            visible: parent.isHeader
                             anchors.left: parent.left
                             anchors.leftMargin: win.scaledSize(8)
                             anchors.verticalCenter: parent.verticalCenter
-                            width: win.scaledSize(34)
-                            horizontalAlignment: Text.AlignHCenter
-                            text: currency.symbol(modelData)
-                            color: win.mutedColor
+                            text: modelData.title
+                            color: win.accentColor
                             font.family: "iA Writer Mono S"
+                            font.bold: true
                             font.pixelSize: win.scaledSize(14)
-                            fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: win.scaledSize(9)
                         }
-                        Text {
-                            id: codeText
-                            anchors.left: symbolText.right
-                            anchors.leftMargin: win.scaledSize(2)
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: win.scaledSize(36)
-                            text: modelData
-                            color: win.inkColor
-                            font.family: "iA Writer Mono S"
-                            font.pixelSize: win.scaledSize(15)
-                        }
-                        Text {
-                            anchors.left: codeText.right
+                        Rectangle {
+                            visible: parent.isHeader
+                            anchors.left: parent.left
+                            anchors.right: parent.right
                             anchors.leftMargin: win.scaledSize(8)
-                            anchors.right: checkIcon.visible ? checkIcon.left : parent.right
                             anchors.rightMargin: win.scaledSize(8)
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: text.length > 0
-                            text: currency.name(modelData)
-                            color: win.mutedColor
-                            font.family: "iA Writer Mono S"
-                            font.pixelSize: win.scaledSize(13)
-                            elide: Text.ElideRight
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: win.mixColors(win.pageColor, win.inkColor, 0.14)
                         }
+
+                        Item {
+                            visible: parent.isCurrency
+                            anchors.fill: parent
+
+                            Text {
+                                id: symbolText
+                                anchors.left: parent.left
+                                anchors.leftMargin: win.scaledSize(8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: win.scaledSize(34)
+                                horizontalAlignment: Text.AlignHCenter
+                                text: currency.symbol(modelData.code)
+                                color: win.mutedColor
+                                font.family: "iA Writer Mono S"
+                                font.pixelSize: win.scaledSize(14)
+                                fontSizeMode: Text.HorizontalFit
+                                minimumPixelSize: win.scaledSize(9)
+                            }
+                            Text {
+                                id: codeText
+                                anchors.left: symbolText.right
+                                anchors.leftMargin: win.scaledSize(2)
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: win.scaledSize(36)
+                                text: modelData.code
+                                color: win.inkColor
+                                font.family: "iA Writer Mono S"
+                                font.pixelSize: win.scaledSize(15)
+                            }
+                            Text {
+                                anchors.left: codeText.right
+                                anchors.leftMargin: win.scaledSize(8)
+                                anchors.right: checkIcon.visible ? checkIcon.left : parent.right
+                                anchors.rightMargin: win.scaledSize(8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: text.length > 0
+                                text: currency.name(modelData.code)
+                                color: win.mutedColor
+                                font.family: "iA Writer Mono S"
+                                font.pixelSize: win.scaledSize(13)
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        Item {
+                            visible: !parent.isHeader && !parent.isCurrency
+                            anchors.fill: parent
+
+                            Text {
+                                id: unitSymbolText
+                                anchors.left: parent.left
+                                anchors.leftMargin: win.scaledSize(8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: win.scaledSize(46)
+                                horizontalAlignment: Text.AlignHCenter
+                                text: units.unitSymbol(modelData.unit)
+                                color: win.mutedColor
+                                font.family: "iA Writer Mono S"
+                                font.pixelSize: win.scaledSize(13)
+                                fontSizeMode: Text.HorizontalFit
+                                minimumPixelSize: win.scaledSize(9)
+                            }
+                            Text {
+                                anchors.left: unitSymbolText.right
+                                anchors.leftMargin: win.scaledSize(6)
+                                anchors.right: checkIcon.visible ? checkIcon.left : parent.right
+                                anchors.rightMargin: win.scaledSize(8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: qsTr(units.unitName(modelData.unit))
+                                color: win.inkColor
+                                font.family: "iA Writer Mono S"
+                                font.pixelSize: win.scaledSize(14)
+                                elide: Text.ElideRight
+                            }
+                        }
+
                         UiIcon {
                             id: checkIcon
-                            visible: modelData === currencyPopup.selectedCode
+                            visible: (parent.isCurrency && units.mode === "currency"
+                                      && modelData.code === currencyPopup.selectedCode)
+                                     || (!parent.isHeader && !parent.isCurrency && units.mode !== "currency"
+                                         && modelData.unit === currencyPopup.selectedUnit)
                             anchors.right: parent.right
                             anchors.rightMargin: win.scaledSize(8)
                             anchors.verticalCenter: parent.verticalCenter
@@ -893,11 +1027,18 @@ ApplicationWindow {
                         }
                         MouseArea {
                             id: rowArea
+                            visible: !parent.isHeader
                             anchors.fill: parent
                             hoverEnabled: true
                             onClicked: {
-                                if (currencyPopup.target === 1) currency.setPrimaryCode(modelData);
-                                else currency.setSecondaryCode(modelData);
+                                if (modelData.type === "currency") {
+                                    if (currencyPopup.target === 1) currency.setPrimaryCode(modelData.code);
+                                    else currency.setSecondaryCode(modelData.code);
+                                    units.setMode("currency");
+                                } else if (modelData.type === "unit") {
+                                    if (currencyPopup.target === 1) units.selectPrimary(modelData.unit);
+                                    else units.selectSecondary(modelData.unit);
+                                }
                                 currencyPopup.close();
                             }
                         }

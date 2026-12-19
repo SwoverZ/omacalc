@@ -14,6 +14,7 @@
 #include "currency.h"
 #include "systemtheme.h"
 #include "translator.h"
+#include "units.h"
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
@@ -35,6 +36,7 @@ int main(int argc, char *argv[]) {
 
     Backend backend(&app);
     Currency currency(true, &app);
+    Units units(&app);
     currency.setLocale(Translator::formatLocale(translator.language()));
     SystemTheme systemTheme(&app);
     backend.setDarkMode(systemTheme.darkMode());
@@ -76,6 +78,7 @@ int main(int argc, char *argv[]) {
     });
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
     engine.rootContext()->setContextProperty(QStringLiteral("currency"), &currency);
+    engine.rootContext()->setContextProperty(QStringLiteral("units"), &units);
 
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty()) {
